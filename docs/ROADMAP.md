@@ -34,14 +34,14 @@ This roadmap sequences the rebuild of **Quintal (قنطار)** into **5 focused 
 ## Phase 2: Deep Quant Analytics, Python SDK & Econometrics Lab
 **Goal:** Elevate the workbench from basic backtesting to true financial & economic research.
 
-- [ ] Add **Python Strategy SDK** (sandboxed execution with timeout/memory guards) supporting multi-asset & factor strategies.
-- [ ] Implement **PostgreSQL-backed `job_runner.py`** for long-running research jobs with progress tracking.
-- [ ] Build **Robustness Lab**:
+- [x] Add **Python Strategy SDK** (sandboxed execution with timeout/memory guards) supporting multi-asset & factor strategies.
+- [x] Implement **PostgreSQL-backed `job_runner.py`** for long-running research jobs with progress tracking.
+- [x] Build **Robustness Lab**:
   - Parameter Sensitivity Grid Search + Heatmap UI.
   - Walk-Forward Validation (rolling IS/OOS splits + degradation report).
   - Monte Carlo Trade Resampling (equity & drawdown confidence bands).
-- [ ] Implement **FRED & World Bank macro adapters** (`FRED:FEDFUNDS`, `FRED:CPIAUCSL`, Saudi macro series).
-- [ ] Build **Economics Lab** & **Compare Lab**:
+- [x] Implement **FRED & World Bank macro adapters** (`FRED:FEDFUNDS`, `FRED:CPIAUCSL`, Saudi macro series).
+- [x] Build **Economics Lab** & **Compare Lab**:
   - Cross-asset + macro **Correlation Matrix** (rolling & static).
   - **Regime Detection** (Bull/Bear/High-Vol) with per-regime strategy attribution.
   - **Event Study** (Cumulative Abnormal Return around custom or macro dates).

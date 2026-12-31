@@ -1,9 +1,20 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Database, FlaskConical, Globe } from "lucide-react";
+import {
+  Activity,
+  Database,
+  FlaskConical,
+  GitCompare,
+  Globe,
+  Landmark,
+  ShieldCheck,
+} from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { CompareLab } from "@/pages/CompareLab";
 import { DataHub } from "@/pages/DataHub";
+import { EconomicsLab } from "@/pages/EconomicsLab";
 import { ExperimentsLab } from "@/pages/ExperimentsLab";
+import { RobustnessLab } from "@/pages/RobustnessLab";
 import { StrategyLab } from "@/pages/StrategyLab";
 
 interface HealthResponse {
@@ -11,10 +22,11 @@ interface HealthResponse {
   version: string;
   env: string;
   database: string;
+  worker?: string;
   mcp_server: string;
 }
 
-type TabKey = "data" | "strategy" | "experiments";
+type TabKey = "data" | "strategy" | "experiments" | "compare" | "robustness" | "economics";
 
 export default function App() {
   const { lang, toggleLang } = useLanguage();
@@ -35,16 +47,19 @@ export default function App() {
   const dbOk = health?.database === "ok";
 
   const tabs: { key: TabKey; icon: typeof Database; labelAr: string; labelEn: string }[] = [
-    { key: "data", icon: Database, labelAr: "مركز البيانات", labelEn: "Data Hub" },
-    { key: "strategy", icon: FlaskConical, labelAr: "مختبر الخوارزميات", labelEn: "Strategy Lab" },
-    { key: "experiments", icon: Activity, labelAr: "التجارب والتشريح", labelEn: "Experiments" },
+    { key: "data", icon: Database, labelAr: "البيانات", labelEn: "Data Hub" },
+    { key: "strategy", icon: FlaskConical, labelAr: "الخوارزميات", labelEn: "Strategy Lab" },
+    { key: "experiments", icon: Activity, labelAr: "التجارب", labelEn: "Experiments" },
+    { key: "compare", icon: GitCompare, labelAr: "المقارنة", labelEn: "Compare" },
+    { key: "robustness", icon: ShieldCheck, labelAr: "المتانة", labelEn: "Robustness" },
+    { key: "economics", icon: Landmark, labelAr: "الاقتصاد", labelEn: "Economics" },
   ];
 
   return (
     <div className="min-h-screen bg-bg text-slate-100">
       <header className="sticky top-0 z-30 border-b border-border bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3.5">
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-5">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-accent/40 bg-accent/10 font-mono text-lg font-bold text-accent">
                 Q
@@ -59,7 +74,7 @@ export default function App() {
               </div>
             </div>
 
-            <nav className="flex items-center gap-1 rounded-lg border border-border bg-bg p-1">
+            <nav className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-bg p-1">
               {tabs.map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTab === tab.key;
@@ -114,6 +129,9 @@ export default function App() {
         {activeTab === "data" && <DataHub />}
         {activeTab === "strategy" && <StrategyLab />}
         {activeTab === "experiments" && <ExperimentsLab />}
+        {activeTab === "compare" && <CompareLab />}
+        {activeTab === "robustness" && <RobustnessLab />}
+        {activeTab === "economics" && <EconomicsLab />}
       </main>
     </div>
   );

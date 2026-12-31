@@ -7,6 +7,7 @@ import pandas as pd
 
 from app.engine.dsl_parser import evaluate_ast, precompute_indicators, validate_dsl
 from app.engine.metrics import compute_metrics
+from app.engine.python_sandbox import execute_python_strategy
 
 
 @dataclass
@@ -45,30 +46,22 @@ def _snapshot_indicators(
     return snap
 
 
-def run_dsl_backtest(
+def run_signal_backtest(
     df: pd.DataFrame,
     ticker: str,
-    entry_dsl: str,
-    exit_dsl: str,
+    entry_signals: pd.Series,
+    exit_signals: pd.Series,
     config: BacktestConfig,
     benchmark_df: pd.DataFrame | None = None,
+    computed_indicators: dict[str, pd.Series] | None = None,
 ) -> BacktestOutput:
+    """Core deterministic bar-by-bar backtester shared by DSL and Python SDK strategies."""
     if df.empty:
         raise ValueError("Cannot run backtest on empty market data")
 
-    entry_report, entry_ast, entry_inds = validate_dsl(entry_dsl)
-    if not entry_report.is_valid or entry_ast is None:
-        raise ValueError(f"Invalid entry DSL: {'; '.join(entry_report.errors)}")
-
-    exit_report, exit_ast, exit_inds = validate_dsl(exit_dsl)
-    if not exit_report.is_valid or exit_ast is None:
-        raise ValueError(f"Invalid exit DSL: {'; '.join(exit_report.errors)}")
-
-    all_inds = {**entry_inds, **exit_inds}
-    computed = precompute_indicators(df, all_inds)
-
-    entry_signals = evaluate_ast(entry_ast, df, computed)
-    exit_signals = evaluate_ast(exit_ast, df, computed)
+    computed = computed_indicators or {}
+    entry_mask = entry_signals.reindex(df.index).fillna(False).astype(bool)
+    exit_mask = exit_signals.reindex(df.index).fillna(False).astype(bool)
 
     cash = config.initial_capital
     shares = 0.0
@@ -104,64 +97,72 @@ def run_dsl_backtest(
         l_px = float(row["low"])
         c_px = float(row["close"])
 
-        # 1. Execute pending next-bar-open orders
+        def _close_position(raw_px: float, reason: str) -> None:
+            nonlocal cash, shares, entry_price, highest_since_entry, pending_exit
+            slip_unit = raw_px * (config.slippage_bps / 10_000.0)
+            fill_px = max(raw_px - slip_unit, 0.0001)
+            gross = shares * fill_px
+            comm = gross * (config.commission_pct / 100.0)
+            net = gross - comm
+            cost_basis = shares * entry_price + entry_commission
+            pnl = net - cost_basis
+            pnl_pct = (pnl / cost_basis * 100.0) if cost_basis > 0 else 0.0
+            cash += net
+            trades.append(
+                {
+                    "ticker": ticker,
+                    "side": "LONG",
+                    "entry_ts": entry_ts,
+                    "exit_ts": ts,
+                    "entry_price": round(entry_price, 4),
+                    "exit_price": round(fill_px, 4),
+                    "quantity": shares,
+                    "commission": round(entry_commission + comm, 4),
+                    "slippage": round(entry_slippage + slip_unit * shares, 4),
+                    "pnl": round(pnl, 2),
+                    "pnl_pct": round(pnl_pct, 2),
+                    "holding_days": max((ts - entry_ts).days, 0) if entry_ts is not None else 0,
+                    "exit_reason": reason,
+                    "indicator_snapshot": {
+                        "entry": entry_snapshot,
+                        "exit": _snapshot_indicators(computed, ts, row),
+                    },
+                }
+            )
+            shares = 0.0
+            entry_price = 0.0
+            highest_since_entry = 0.0
+            pending_exit = False
+
+        def _open_position(raw_px: float) -> None:
+            nonlocal cash, shares, entry_price, entry_ts, entry_commission, entry_slippage
+            nonlocal highest_since_entry, entry_snapshot, pending_entry
+            max_alloc = cash * (config.max_position_pct / 100.0)
+            slip_unit = raw_px * (config.slippage_bps / 10_000.0)
+            fill_px = raw_px + slip_unit
+            qty = float(int(max_alloc / (fill_px * (1.0 + config.commission_pct / 100.0))))
+            if qty > 0:
+                comm = qty * fill_px * (config.commission_pct / 100.0)
+                total_cost = qty * fill_px + comm
+                if total_cost <= cash:
+                    cash -= total_cost
+                    shares = qty
+                    entry_price = fill_px
+                    entry_ts = ts
+                    entry_commission = comm
+                    entry_slippage = slip_unit * qty
+                    highest_since_entry = max(fill_px, h_px)
+                    entry_snapshot = _snapshot_indicators(computed, ts, row)
+            pending_entry = False
+
+        # 1. Pending next-bar-open fills
         if config.execution_timing == "next_open":
             if pending_exit and shares > 0:
-                slip_unit = o_px * (config.slippage_bps / 10_000.0)
-                fill_px = max(o_px - slip_unit, 0.0001)
-                gross = shares * fill_px
-                comm = gross * (config.commission_pct / 100.0)
-                net = gross - comm
-                cost_basis = shares * entry_price + entry_commission
-                pnl = net - cost_basis
-                pnl_pct = (pnl / cost_basis * 100.0) if cost_basis > 0 else 0.0
-                cash += net
-                trades.append(
-                    {
-                        "ticker": ticker,
-                        "side": "LONG",
-                        "entry_ts": entry_ts,
-                        "exit_ts": ts,
-                        "entry_price": round(entry_price, 4),
-                        "exit_price": round(fill_px, 4),
-                        "quantity": shares,
-                        "commission": round(entry_commission + comm, 4),
-                        "slippage": round(entry_slippage + slip_unit * shares, 4),
-                        "pnl": round(pnl, 2),
-                        "pnl_pct": round(pnl_pct, 2),
-                        "holding_days": max((ts - entry_ts).days, 0) if entry_ts is not None else 0,
-                        "exit_reason": "signal",
-                        "indicator_snapshot": {
-                            "entry": entry_snapshot,
-                            "exit": _snapshot_indicators(computed, ts, row),
-                        },
-                    }
-                )
-                shares = 0.0
-                entry_price = 0.0
-                highest_since_entry = 0.0
-                pending_exit = False
-
+                _close_position(o_px, "signal")
             if pending_entry and shares == 0:
-                max_alloc = cash * (config.max_position_pct / 100.0)
-                slip_unit = o_px * (config.slippage_bps / 10_000.0)
-                fill_px = o_px + slip_unit
-                qty = float(int(max_alloc / (fill_px * (1.0 + config.commission_pct / 100.0))))
-                if qty > 0:
-                    comm = qty * fill_px * (config.commission_pct / 100.0)
-                    total_cost = qty * fill_px + comm
-                    if total_cost <= cash:
-                        cash -= total_cost
-                        shares = qty
-                        entry_price = fill_px
-                        entry_ts = ts
-                        entry_commission = comm
-                        entry_slippage = slip_unit * qty
-                        highest_since_entry = max(fill_px, h_px)
-                        entry_snapshot = _snapshot_indicators(computed, ts, row)
-                pending_entry = False
+                _open_position(o_px)
 
-        # 2. Check intraday risk exits (Stop Loss, Trailing Stop, Take Profit)
+        # 2. Intraday risk exits
         if shares > 0:
             highest_since_entry = max(highest_since_entry, h_px)
             exit_reason: str | None = None
@@ -186,101 +187,21 @@ def run_dsl_backtest(
                     raw_exit_px = max(o_px, tp_px)
 
             if exit_reason is not None:
-                slip_unit = raw_exit_px * (config.slippage_bps / 10_000.0)
-                fill_px = max(raw_exit_px - slip_unit, 0.0001)
-                gross = shares * fill_px
-                comm = gross * (config.commission_pct / 100.0)
-                net = gross - comm
-                cost_basis = shares * entry_price + entry_commission
-                pnl = net - cost_basis
-                pnl_pct = (pnl / cost_basis * 100.0) if cost_basis > 0 else 0.0
-                cash += net
-                trades.append(
-                    {
-                        "ticker": ticker,
-                        "side": "LONG",
-                        "entry_ts": entry_ts,
-                        "exit_ts": ts,
-                        "entry_price": round(entry_price, 4),
-                        "exit_price": round(fill_px, 4),
-                        "quantity": shares,
-                        "commission": round(entry_commission + comm, 4),
-                        "slippage": round(entry_slippage + slip_unit * shares, 4),
-                        "pnl": round(pnl, 2),
-                        "pnl_pct": round(pnl_pct, 2),
-                        "holding_days": max((ts - entry_ts).days, 0) if entry_ts is not None else 0,
-                        "exit_reason": exit_reason,
-                        "indicator_snapshot": {
-                            "entry": entry_snapshot,
-                            "exit": _snapshot_indicators(computed, ts, row),
-                        },
-                    }
-                )
-                shares = 0.0
-                entry_price = 0.0
-                highest_since_entry = 0.0
-                pending_exit = False
+                _close_position(raw_exit_px, exit_reason)
 
         # 3. Evaluate bar-close signals
-        if shares == 0 and bool(entry_signals.iloc[i]):
+        if shares == 0 and bool(entry_mask.iloc[i]):
             if config.execution_timing == "close":
-                max_alloc = cash * (config.max_position_pct / 100.0)
-                slip_unit = c_px * (config.slippage_bps / 10_000.0)
-                fill_px = c_px + slip_unit
-                qty = float(int(max_alloc / (fill_px * (1.0 + config.commission_pct / 100.0))))
-                if qty > 0:
-                    comm = qty * fill_px * (config.commission_pct / 100.0)
-                    total_cost = qty * fill_px + comm
-                    if total_cost <= cash:
-                        cash -= total_cost
-                        shares = qty
-                        entry_price = fill_px
-                        entry_ts = ts
-                        entry_commission = comm
-                        entry_slippage = slip_unit * qty
-                        highest_since_entry = fill_px
-                        entry_snapshot = _snapshot_indicators(computed, ts, row)
+                _open_position(c_px)
             else:
                 pending_entry = True
-        elif shares > 0 and bool(exit_signals.iloc[i]):
+        elif shares > 0 and bool(exit_mask.iloc[i]):
             if config.execution_timing == "close":
-                slip_unit = c_px * (config.slippage_bps / 10_000.0)
-                fill_px = max(c_px - slip_unit, 0.0001)
-                gross = shares * fill_px
-                comm = gross * (config.commission_pct / 100.0)
-                net = gross - comm
-                cost_basis = shares * entry_price + entry_commission
-                pnl = net - cost_basis
-                pnl_pct = (pnl / cost_basis * 100.0) if cost_basis > 0 else 0.0
-                cash += net
-                trades.append(
-                    {
-                        "ticker": ticker,
-                        "side": "LONG",
-                        "entry_ts": entry_ts,
-                        "exit_ts": ts,
-                        "entry_price": round(entry_price, 4),
-                        "exit_price": round(fill_px, 4),
-                        "quantity": shares,
-                        "commission": round(entry_commission + comm, 4),
-                        "slippage": round(entry_slippage + slip_unit * shares, 4),
-                        "pnl": round(pnl, 2),
-                        "pnl_pct": round(pnl_pct, 2),
-                        "holding_days": max((ts - entry_ts).days, 0) if entry_ts is not None else 0,
-                        "exit_reason": "signal",
-                        "indicator_snapshot": {
-                            "entry": entry_snapshot,
-                            "exit": _snapshot_indicators(computed, ts, row),
-                        },
-                    }
-                )
-                shares = 0.0
-                entry_price = 0.0
-                highest_since_entry = 0.0
+                _close_position(c_px, "signal")
             else:
                 pending_exit = True
 
-        # 4. Record daily equity curve
+        # 4. Record equity
         equity = cash + shares * c_px
         peak_equity = max(peak_equity, equity)
         dd_pct = ((peak_equity - equity) / peak_equity * 100.0) if peak_equity > 0 else 0.0
@@ -314,5 +235,56 @@ def run_dsl_backtest(
         metrics=metrics,
         equity_points=equity_points,
         trades=trades,
-        indicators_used=sorted(all_inds.keys()),
+        indicators_used=sorted(computed.keys()),
+    )
+
+
+def run_dsl_backtest(
+    df: pd.DataFrame,
+    ticker: str,
+    entry_dsl: str,
+    exit_dsl: str,
+    config: BacktestConfig,
+    benchmark_df: pd.DataFrame | None = None,
+) -> BacktestOutput:
+    entry_report, entry_ast, entry_inds = validate_dsl(entry_dsl)
+    if not entry_report.is_valid or entry_ast is None:
+        raise ValueError(f"Invalid entry DSL: {'; '.join(entry_report.errors)}")
+
+    exit_report, exit_ast, exit_inds = validate_dsl(exit_dsl)
+    if not exit_report.is_valid or exit_ast is None:
+        raise ValueError(f"Invalid exit DSL: {'; '.join(exit_report.errors)}")
+
+    all_inds = {**entry_inds, **exit_inds}
+    computed = precompute_indicators(df, all_inds)
+    entry_signals = evaluate_ast(entry_ast, df, computed)
+    exit_signals = evaluate_ast(exit_ast, df, computed)
+
+    return run_signal_backtest(
+        df=df,
+        ticker=ticker,
+        entry_signals=entry_signals,
+        exit_signals=exit_signals,
+        config=config,
+        benchmark_df=benchmark_df,
+        computed_indicators=computed,
+    )
+
+
+def run_python_backtest(
+    df: pd.DataFrame,
+    ticker: str,
+    python_code: str,
+    params: dict[str, Any] | None,
+    config: BacktestConfig,
+    benchmark_df: pd.DataFrame | None = None,
+) -> BacktestOutput:
+    entry_signals, exit_signals = execute_python_strategy(python_code, df, params=params)
+    return run_signal_backtest(
+        df=df,
+        ticker=ticker,
+        entry_signals=entry_signals,
+        exit_signals=exit_signals,
+        config=config,
+        benchmark_df=benchmark_df,
     )

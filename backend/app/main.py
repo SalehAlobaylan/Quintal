@@ -1,18 +1,32 @@
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1 import assets, experiments, strategies
+from app.api.v1 import analytics, assets, experiments, macro, strategies
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.workers.job_runner import start_worker, stop_worker
 
 settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    start_worker()
+    try:
+        yield
+    finally:
+        await stop_worker()
+
 
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description="FinTech, Financial Markets & Economics Research Workbench API + MCP Server",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -24,8 +38,10 @@ app.add_middleware(
 )
 
 app.include_router(assets.router)
+app.include_router(macro.router)
 app.include_router(strategies.router)
 app.include_router(experiments.router)
+app.include_router(analytics.router)
 
 
 @app.get("/health", tags=["system"])
@@ -41,6 +57,7 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> dict:
         "version": settings.app_version,
         "env": settings.quintal_env,
         "database": db_status,
+        "worker": "postgres-skip-locked",
         "mcp_server": "quintal-mcp (Phase 3)",
     }
 

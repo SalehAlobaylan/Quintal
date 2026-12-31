@@ -18,15 +18,38 @@ from app.api.v1.schemas import (
 from app.core.database import get_db
 from app.data.service import compute_snapshot_hash, load_candles_df, sync_asset_candles
 from app.db.models import ExperimentRun, RunEquityPoint, RunTrade, StrategyVersion
-from app.engine.backtester import BacktestConfig, run_dsl_backtest
+from app.engine.backtester import BacktestConfig, run_dsl_backtest, run_python_backtest
 
 router = APIRouter(prefix="/api/v1/runs", tags=["experiments"])
 
 
-def _to_summary(run: ExperimentRun) -> RunSummaryOut:
+async def _strategy_meta_map(
+    db: AsyncSession, version_ids: list[UUID]
+) -> dict[UUID, tuple[str, str, int]]:
+    if not version_ids:
+        return {}
+    res = await db.execute(
+        select(StrategyVersion)
+        .options(selectinload(StrategyVersion.strategy))
+        .where(StrategyVersion.id.in_(version_ids))
+    )
+    out: dict[UUID, tuple[str, str, int]] = {}
+    for v in res.scalars().all():
+        sname = v.strategy.name if v.strategy else "Strategy"
+        smode = v.strategy.mode if v.strategy else "dsl"
+        out[v.id] = (sname, smode, v.version_number)
+    return out
+
+
+def _to_summary(
+    run: ExperimentRun, meta: tuple[str, str, int] | None = None
+) -> RunSummaryOut:
     return RunSummaryOut(
         id=run.id,
         strategy_version_id=run.strategy_version_id,
+        strategy_name=meta[0] if meta else None,
+        strategy_mode=meta[1] if meta else None,
+        version_number=meta[2] if meta else None,
         run_type=run.run_type,
         status=run.status,
         tickers=run.tickers,
@@ -45,7 +68,9 @@ def _to_summary(run: ExperimentRun) -> RunSummaryOut:
 @router.get("", response_model=list[RunSummaryOut])
 async def list_runs(db: AsyncSession = Depends(get_db)) -> list[RunSummaryOut]:
     res = await db.execute(select(ExperimentRun).order_by(ExperimentRun.created_at.desc()).limit(50))
-    return [_to_summary(r) for r in res.scalars().all()]
+    runs = res.scalars().all()
+    meta_map = await _strategy_meta_map(db, list({r.strategy_version_id for r in runs}))
+    return [_to_summary(r, meta_map.get(r.strategy_version_id)) for r in runs]
 
 
 @router.get("/{run_id}", response_model=RunDetailOut)
@@ -59,9 +84,10 @@ async def get_run_detail(run_id: UUID, db: AsyncSession = Depends(get_db)) -> Ru
     if run is None:
         raise HTTPException(status_code=404, detail="Experiment run not found")
 
+    meta_map = await _strategy_meta_map(db, [run.strategy_version_id])
     eq_sorted = sorted(run.equity_points, key=lambda p: p.ts)
     tr_sorted = sorted(run.trades, key=lambda t: t.entry_ts)
-    summary = _to_summary(run)
+    summary = _to_summary(run, meta_map.get(run.strategy_version_id))
     return RunDetailOut(
         **summary.model_dump(),
         equity_points=[
@@ -105,13 +131,19 @@ async def execute_backtest(
         raise HTTPException(status_code=400, detail="start_date must be before end_date")
 
     ver_res = await db.execute(
-        select(StrategyVersion).where(StrategyVersion.id == payload.strategy_version_id)
+        select(StrategyVersion)
+        .options(selectinload(StrategyVersion.strategy))
+        .where(StrategyVersion.id == payload.strategy_version_id)
     )
     version = ver_res.scalar_one_or_none()
     if version is None:
         raise HTTPException(status_code=404, detail="Strategy version not found")
-    if not version.entry_dsl or not version.exit_dsl:
-        raise HTTPException(status_code=400, detail="Strategy version is missing DSL equations")
+
+    mode = version.strategy.mode if version.strategy else ("python" if version.python_code else "dsl")
+    if mode == "dsl" and (not version.entry_dsl or not version.exit_dsl):
+        raise HTTPException(status_code=400, detail="DSL strategy version is missing equations")
+    if mode == "python" and not version.python_code:
+        raise HTTPException(status_code=400, detail="Python strategy version is missing code")
 
     ticker = payload.ticker.strip().upper()
     df = await load_candles_df(db, ticker, payload.start_date, payload.end_date, payload.timeframe)
@@ -154,14 +186,27 @@ async def execute_backtest(
     )
 
     try:
-        output = run_dsl_backtest(
-            df=df,
-            ticker=ticker,
-            entry_dsl=version.entry_dsl,
-            exit_dsl=version.exit_dsl,
-            config=bt_config,
-            benchmark_df=bench_df,
-        )
+        if mode == "python":
+            merged_params = dict(version.default_params or {})
+            if payload.params_override:
+                merged_params.update(payload.params_override)
+            output = run_python_backtest(
+                df=df,
+                ticker=ticker,
+                python_code=version.python_code or "",
+                params=merged_params,
+                config=bt_config,
+                benchmark_df=bench_df,
+            )
+        else:
+            output = run_dsl_backtest(
+                df=df,
+                ticker=ticker,
+                entry_dsl=version.entry_dsl or "",
+                exit_dsl=version.exit_dsl or "",
+                config=bt_config,
+                benchmark_df=bench_df,
+            )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

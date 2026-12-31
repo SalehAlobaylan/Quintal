@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Quintal (قنطار)"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
     quintal_env: str = "development"
     quintal_cors_origins: str = "http://localhost:5173"
 
@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     database_url_sync: str = "postgresql+psycopg://quintal:quintal@localhost:5432/quintal"
 
     fred_api_key: str | None = None
+    fred_api_host: str = "api.stlouisfed.org"
+    fred_web_host: str = "fred.stlouisfed.org"
+    worldbank_api_host: str = "api.worldbank.org"
     twelve_data_api_key: str | None = None
     eodhd_api_key: str | None = None
 

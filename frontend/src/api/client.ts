@@ -23,6 +23,26 @@ export interface Candle {
   volume: number;
 }
 
+export interface MacroSeries {
+  id: string;
+  code: string;
+  name_en: string;
+  name_ar: string | null;
+  source: string;
+  frequency: string;
+  unit: string | null;
+  country: string | null;
+  observation_count: number;
+  first_date: string | null;
+  last_date: string | null;
+  latest_value: number | null;
+}
+
+export interface MacroObservation {
+  obs_date: string;
+  value: number;
+}
+
 export interface EquationValidation {
   is_valid: boolean;
   errors: string[];
@@ -40,11 +60,18 @@ export interface StrategyValidationResponse {
   indicators_used: string[];
 }
 
+export interface PythonValidationResponse {
+  is_valid: boolean;
+  errors: string[];
+}
+
 export interface StrategyVersion {
   id: string;
   version_number: number;
   entry_dsl: string | null;
   exit_dsl: string | null;
+  python_code: string | null;
+  default_params: Record<string, unknown>;
   parsed_ast_meta: Record<string, unknown>;
   created_at: string;
 }
@@ -53,11 +80,12 @@ export interface Strategy {
   id: string;
   name: string;
   description: string | null;
-  mode: string;
+  mode: "dsl" | "python" | string;
   category: string;
   is_template: boolean;
   tags: string[];
   latest_version: StrategyVersion | null;
+  version_count?: number;
   created_at: string;
   updated_at: string;
 }
@@ -94,6 +122,9 @@ export interface RunTrade {
 export interface RunSummary {
   id: string;
   strategy_version_id: string;
+  strategy_name?: string | null;
+  strategy_mode?: string | null;
+  version_number?: number | null;
   run_type: string;
   status: string;
   tickers: string[];
@@ -111,6 +142,123 @@ export interface RunSummary {
 export interface RunDetail extends RunSummary {
   equity_points: EquityPoint[];
   trades: RunTrade[];
+}
+
+export interface CompareRunsResponse {
+  runs: {
+    id: string;
+    label: string;
+    strategy_name: string;
+    strategy_mode: string;
+    version_number: number;
+    tickers: string[];
+    start_date: string;
+    end_date: string;
+    entry_dsl: string | null;
+    exit_dsl: string | null;
+    metrics: Record<string, number | null>;
+  }[];
+  best_by_metric: Record<string, string>;
+  normalized_equity_overlay: Record<string, string | number>[];
+}
+
+export interface SweepCell {
+  x: number;
+  y: number | null;
+  total_return_pct: number;
+  sharpe_ratio: number;
+  max_drawdown_pct: number;
+  win_rate_pct: number;
+  num_trades: number;
+  error?: string;
+}
+
+export interface ParameterSweepResponse {
+  param_x_name: string;
+  param_x_values: number[];
+  param_y_name: string | null;
+  param_y_values: number[] | null;
+  stability_pct: number;
+  best_cell: SweepCell | null;
+  cells: SweepCell[];
+}
+
+export interface WalkForwardFold {
+  fold: number;
+  is_start: string;
+  is_end: string;
+  oos_start: string;
+  oos_end: string;
+  is_return_pct: number;
+  oos_return_pct: number;
+  is_sharpe: number;
+  oos_sharpe: number;
+  is_max_dd_pct: number;
+  oos_max_dd_pct: number;
+  oos_trades: number;
+}
+
+export interface WalkForwardResponse {
+  num_folds: number;
+  in_sample_ratio: number;
+  avg_is_sharpe: number;
+  avg_oos_sharpe: number;
+  oos_consistency_pct: number;
+  degradation_ratio: number | null;
+  folds: WalkForwardFold[];
+}
+
+export interface Percentiles {
+  p5: number;
+  p25: number;
+  p50: number;
+  p75: number;
+  p95: number;
+}
+
+export interface MonteCarloResponse {
+  iterations: number;
+  num_trades_per_path: number;
+  initial_capital: number;
+  seed: number;
+  final_equity_percentiles: Percentiles;
+  max_drawdown_percentiles: Percentiles;
+  prob_profit_pct: number;
+  prob_drawdown_over_20_pct: number;
+}
+
+export interface CorrelationMatrixResponse {
+  labels: string[];
+  observations: number;
+  start_date: string;
+  end_date: string;
+  matrix: number[][];
+}
+
+export interface RegimeRow {
+  regime: string;
+  bars: number;
+  pct_of_time: number;
+  cumulative_return_pct: number;
+  annualized_return_pct: number;
+  sharpe_ratio: number;
+  win_days_pct: number;
+}
+
+export interface RegimeAttributionResponse {
+  vol_threshold_annualized_pct: number;
+  total_bars_analyzed: number;
+  regimes: RegimeRow[];
+}
+
+export interface EventStudyResponse {
+  events_analyzed: number;
+  event_dates_matched: string[];
+  pre_window: number;
+  post_window: number;
+  cumulative_abnormal_return_pct: number;
+  t_stat: number;
+  series: { day: number; aar_pct: number; car_pct: number }[];
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -153,7 +301,23 @@ export const api = {
       body: formData,
     }),
 
-  // Strategies
+  // Macro Series
+  listMacroSeries: () => request<MacroSeries[]>("/api/v1/macro"),
+  syncMacroSeries: (payload: { code: string; start_date?: string; end_date?: string }) =>
+    request<{ code: string; observations_upserted: number }>("/api/v1/macro/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  getMacroObservations: (code: string, startDate?: string, endDate?: string) => {
+    const params = new URLSearchParams();
+    if (startDate) params.set("start_date", startDate);
+    if (endDate) params.set("end_date", endDate);
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    return request<MacroObservation[]>(`/api/v1/macro/${encodeURIComponent(code)}/observations${qs}`);
+  },
+
+  // Strategies (DSL + Python SDK + Versioning)
   listStrategies: () => request<Strategy[]>("/api/v1/strategies"),
   validateStrategy: (entry_dsl: string, exit_dsl: string) =>
     request<StrategyValidationResponse>("/api/v1/strategies/validate", {
@@ -161,14 +325,37 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ entry_dsl, exit_dsl }),
     }),
+  validatePythonStrategy: (python_code: string) =>
+    request<PythonValidationResponse>("/api/v1/strategies/validate-python", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ python_code }),
+    }),
   createStrategy: (payload: {
     name: string;
     description?: string;
+    mode: "dsl" | "python";
     category: string;
-    entry_dsl: string;
-    exit_dsl: string;
+    entry_dsl?: string;
+    exit_dsl?: string;
+    python_code?: string;
+    default_params?: Record<string, unknown>;
   }) =>
     request<Strategy>("/api/v1/strategies", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  createStrategyVersion: (
+    strategyId: string,
+    payload: {
+      entry_dsl?: string;
+      exit_dsl?: string;
+      python_code?: string;
+      default_params?: Record<string, unknown>;
+    }
+  ) =>
+    request<StrategyVersion>(`/api/v1/strategies/${strategyId}/versions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -196,6 +383,94 @@ export const api = {
     auto_sync_data: boolean;
   }) =>
     request<RunDetail>("/api/v1/runs/backtest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  // Phase 2: Compare, Robustness & Econometrics
+  compareRuns: (run_ids: string[]) =>
+    request<CompareRunsResponse>("/api/v1/analytics/compare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ run_ids }),
+    }),
+  runParameterSweep: (payload: {
+    ticker: string;
+    start_date: string;
+    end_date: string;
+    entry_template: string;
+    exit_template: string;
+    param_x_name: string;
+    param_x_values: number[];
+    param_y_name?: string | null;
+    param_y_values?: number[] | null;
+    initial_capital?: number;
+    commission_pct?: number;
+    slippage_bps?: number;
+    auto_sync_data?: boolean;
+  }) =>
+    request<ParameterSweepResponse>("/api/v1/analytics/robustness/sweep", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  runWalkForward: (payload: {
+    strategy_version_id: string;
+    ticker: string;
+    start_date: string;
+    end_date: string;
+    num_folds: number;
+    in_sample_ratio: number;
+    auto_sync_data?: boolean;
+  }) =>
+    request<WalkForwardResponse>("/api/v1/analytics/robustness/walk-forward", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  runMonteCarlo: (payload: { run_id: string; iterations: number; seed: number }) =>
+    request<MonteCarloResponse>("/api/v1/analytics/robustness/monte-carlo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  runCorrelation: (payload: {
+    tickers: string[];
+    macro_codes: string[];
+    start_date: string;
+    end_date: string;
+    auto_sync_data?: boolean;
+  }) =>
+    request<CorrelationMatrixResponse>("/api/v1/analytics/econometrics/correlation", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  runRegimeAttribution: (payload: {
+    run_id: string;
+    market_ticker: string;
+    trend_window: number;
+    vol_window: number;
+    auto_sync_data?: boolean;
+  }) =>
+    request<RegimeAttributionResponse>("/api/v1/analytics/econometrics/regimes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  runEventStudy: (payload: {
+    ticker: string;
+    benchmark_ticker: string;
+    event_dates: string[];
+    pre_window: number;
+    post_window: number;
+    estimation_window: number;
+    start_date: string;
+    end_date: string;
+    auto_sync_data?: boolean;
+  }) =>
+    request<EventStudyResponse>("/api/v1/analytics/econometrics/event-study", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
