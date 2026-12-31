@@ -28,6 +28,9 @@ app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description="FinTech, Financial Markets & Economics Research Workbench API + MCP Server",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
     lifespan=lifespan,
 )
 

@@ -24,7 +24,7 @@
 | Service | Port | URL |
 | :--- | :---: | :--- |
 | Frontend (Vite Dev / Nginx Prod) | `3500` | `http://localhost:3500` |
-| Backend API & `quintal-mcp` | `3501` | `http://localhost:3501` (`/docs`, `/health`, `/mcp`) |
+| Backend API & `quintal-mcp` | `3501` | `http://localhost:3501` (`/health`, `/mcp`) |
 | PostgreSQL 16 (Local Docker) | `5435` | `postgresql://quintal:quintal@localhost:5435/quintal` |
 
 ## Local Quickstart (v1.0.0)
@@ -43,7 +43,7 @@ pip install -e ".[dev]"
 alembic upgrade head
 uvicorn app.main:app --reload --port 3501
 ```
-Verify health at `http://localhost:3501/health`, OpenAPI docs at `http://localhost:3501/docs`, and `quintal-mcp` at `http://localhost:3501/mcp`.
+Verify health at `http://localhost:3501/health` and `quintal-mcp` at `http://localhost:3501/mcp`.
 
 ### 3. Run the Frontend Workbench
 ```bash
