@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1 import assets, experiments, strategies
 from app.core.config import get_settings
 from app.core.database import get_db
 
@@ -21,6 +22,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(assets.router)
+app.include_router(strategies.router)
+app.include_router(experiments.router)
 
 
 @app.get("/health", tags=["system"])

@@ -21,11 +21,11 @@ This roadmap sequences the rebuild of **Quintal (قنطار)** into **5 focused 
 ## Phase 1: Data Hub + Dynamic Backtest Engine (MVP Research Core)
 **Goal:** End-to-end real market data ingestion, dynamic strategy authoring, and reproducible backtesting with real interactive charts.
 
-- [ ] Implement `DataProvider` adapter interface + **`yfinance` provider** (seeded with top TASI tickers `^TASI.SR`, `2222.SR`, `1180.SR`, `2010.SR`, `7010.SR`, `1010.SR`, `1211.SR`, plus `BZ=F` Brent Oil and `SPY`).
-- [ ] Build **CSV/Parquet custom dataset importer** so researchers can load SAMA/GASTAT or custom datasets immediately.
-- [ ] Build **`indicators.py` & `dsl_parser.py`** supporting dynamic periods (`SMA(n)`, `EMA(n)`, `RSI(n)`, `MACD(f,s,sig)`, `BB_UPPER(n,std)`, `BB_LOWER(n,std)`, `ATR(n)`, `ADX(n)`, `STOCH_K(k,d)`).
-- [ ] Build **`backtester.py` & `metrics.py`** (next-bar-open or close execution, commission, slippage, SL/TP/trailing stop, full institutional metric suite, `indicator_snapshot` per trade, `data_snapshot_hash`).
-- [ ] Build Frontend pages: **Data Hub**, **Strategy Lab (DSL mode + real backend validation)**, and **Experiments Runner** featuring **TradingView Lightweight Charts** (candlesticks + real Buy/Sell markers + real equity/drawdown curves).
+- [x] Implement `DataProvider` adapter interface + **`yfinance` provider** (seeded with top TASI tickers `^TASI.SR`, `2222.SR`, `1180.SR`, `2010.SR`, `7010.SR`, `1010.SR`, `1211.SR`, plus `BZ=F` Brent Oil and `SPY`).
+- [x] Build **CSV/Parquet custom dataset importer** so researchers can load SAMA/GASTAT or custom datasets immediately.
+- [x] Build **`indicators.py` & `dsl_parser.py`** supporting dynamic periods (`SMA(n)`, `EMA(n)`, `RSI(n)`, `MACD(f,s,sig)`, `BB_UPPER(n,std)`, `BB_LOWER(n,std)`, `ATR(n)`, `ADX(n)`, `STOCH_K(k,d)`).
+- [x] Build **`backtester.py` & `metrics.py`** (next-bar-open or close execution, commission, slippage, SL/TP/trailing stop, full institutional metric suite, `indicator_snapshot` per trade, `data_snapshot_hash`).
+- [x] Build Frontend pages: **Data Hub**, **Strategy Lab (DSL mode + real backend validation)**, and **Experiments Runner** featuring **TradingView Lightweight Charts** (candlesticks + real Buy/Sell markers + real equity/drawdown curves).
 
 **Exit Criteria:** Zero mock data anywhere. A user can sync 5 years of Aramco (`2222.SR`) & TASI, write a custom DSL strategy (e.g., `RSI(10) < 28 AND CLOSE > SMA(100)`), run a backtest, and dissect every trade on the candlestick chart.
 
