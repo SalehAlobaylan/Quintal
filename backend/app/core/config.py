@@ -12,11 +12,11 @@ class Settings(BaseSettings):
     app_name: str = "Quintal (قنطار)"
     app_version: str = "1.0.0"
     quintal_env: str = "development"
-    quintal_cors_origins: str = "http://localhost:5173"
+    quintal_cors_origins: str = "http://localhost:3500"
     quintal_api_key: str | None = None
 
-    database_url: str = "postgresql+asyncpg://quintal:quintal@localhost:5432/quintal"
-    database_url_sync: str = "postgresql+psycopg://quintal:quintal@localhost:5432/quintal"
+    database_url: str = "postgresql+asyncpg://quintal:quintal@localhost:5435/quintal"
+    database_url_sync: str = "postgresql+psycopg://quintal:quintal@localhost:5435/quintal"
 
     fred_api_key: str | None = None
     fred_api_host: str = "api.stlouisfed.org"

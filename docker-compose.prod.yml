@@ -27,13 +27,13 @@ services:
       QUINTAL_ENV: production
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-quintal}:${POSTGRES_PASSWORD:-quintal}@postgres:5432/${POSTGRES_DB:-quintal}
       DATABASE_URL_SYNC: postgresql+psycopg://${POSTGRES_USER:-quintal}:${POSTGRES_PASSWORD:-quintal}@postgres:5432/${POSTGRES_DB:-quintal}
-      QUINTAL_CORS_ORIGINS: ${QUINTAL_CORS_ORIGINS:-http://localhost:8080}
+      QUINTAL_CORS_ORIGINS: ${QUINTAL_CORS_ORIGINS:-http://localhost:3500}
       QUINTAL_API_KEY: ${QUINTAL_API_KEY:-}
       FRED_API_KEY: ${FRED_API_KEY:-}
       TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY:-}
       EODHD_API_KEY: ${EODHD_API_KEY:-}
     ports:
-      - "8000:8000"
+      - "3501:3501"
 
   frontend:
     build:
@@ -43,7 +43,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "8080:80"
+      - "3500:80"
 
 volumes:
   quintal_pgdata_prod:

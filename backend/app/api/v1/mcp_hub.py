@@ -60,7 +60,7 @@ async def mcp_streamable_http(request: Request, db: AsyncSession = Depends(get_d
 
 @mcp_hub_router.get("/status")
 async def mcp_status() -> dict[str, Any]:
-    local_url = "http://localhost:8000/mcp"
+    local_url = "http://localhost:3501/mcp"
     return {
         "server": SERVER_INFO,
         "endpoint": "/mcp",

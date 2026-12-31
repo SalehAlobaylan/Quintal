@@ -10,11 +10,12 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    port: 3500,
+    strictPort: true,
     proxy: {
-      "/api": "http://localhost:8000",
-      "/health": "http://localhost:8000",
-      "/mcp": "http://localhost:8000",
+      "/api": "http://localhost:3501",
+      "/health": "http://localhost:3501",
+      "/mcp": "http://localhost:3501",
     },
   },
 });
