@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Quintal (قنطار)"
-    app_version: str = "0.2.0"
+    app_version: str = "0.3.0"
     quintal_env: str = "development"
     quintal_cors_origins: str = "http://localhost:5173"
 

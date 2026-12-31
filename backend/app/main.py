@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1 import analytics, assets, experiments, macro, strategies
+from app.api.v1 import analytics, assets, experiments, macro, mcp_hub, reports, strategies
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.workers.job_runner import start_worker, stop_worker
@@ -42,6 +42,9 @@ app.include_router(macro.router)
 app.include_router(strategies.router)
 app.include_router(experiments.router)
 app.include_router(analytics.router)
+app.include_router(reports.router)
+app.include_router(mcp_hub.mcp_protocol_router)
+app.include_router(mcp_hub.mcp_hub_router)
 
 
 @app.get("/health", tags=["system"])
@@ -58,7 +61,7 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> dict:
         "env": settings.quintal_env,
         "database": db_status,
         "worker": "postgres-skip-locked",
-        "mcp_server": "quintal-mcp (Phase 3)",
+        "mcp_server": "quintal-mcp (/mcp active)",
     }
 
 

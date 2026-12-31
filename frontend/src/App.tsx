@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
+  Cpu,
   Database,
   FlaskConical,
   GitCompare,
@@ -14,6 +15,7 @@ import { CompareLab } from "@/pages/CompareLab";
 import { DataHub } from "@/pages/DataHub";
 import { EconomicsLab } from "@/pages/EconomicsLab";
 import { ExperimentsLab } from "@/pages/ExperimentsLab";
+import { McpHub } from "@/pages/McpHub";
 import { RobustnessLab } from "@/pages/RobustnessLab";
 import { StrategyLab } from "@/pages/StrategyLab";
 
@@ -26,7 +28,7 @@ interface HealthResponse {
   mcp_server: string;
 }
 
-type TabKey = "data" | "strategy" | "experiments" | "compare" | "robustness" | "economics";
+type TabKey = "data" | "strategy" | "experiments" | "compare" | "robustness" | "economics" | "mcp";
 
 export default function App() {
   const { lang, toggleLang } = useLanguage();
@@ -53,6 +55,7 @@ export default function App() {
     { key: "compare", icon: GitCompare, labelAr: "المقارنة", labelEn: "Compare" },
     { key: "robustness", icon: ShieldCheck, labelAr: "المتانة", labelEn: "Robustness" },
     { key: "economics", icon: Landmark, labelAr: "الاقتصاد", labelEn: "Economics" },
+    { key: "mcp", icon: Cpu, labelAr: "مركز MCP", labelEn: "MCP Hub" },
   ];
 
   return (
@@ -132,6 +135,7 @@ export default function App() {
         {activeTab === "compare" && <CompareLab />}
         {activeTab === "robustness" && <RobustnessLab />}
         {activeTab === "economics" && <EconomicsLab />}
+        {activeTab === "mcp" && <McpHub />}
       </main>
     </div>
   );

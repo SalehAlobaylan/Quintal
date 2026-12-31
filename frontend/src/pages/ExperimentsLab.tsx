@@ -281,6 +281,32 @@ export function ExperimentsLab() {
           </div>
         ) : (
           <>
+            {/* Export Research Artifact Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+              <span className="text-xs font-semibold text-slate-300">
+                {isAr ? "تصدير التقرير البحثي:" : "Export Research Brief:"}
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { fmt: "markdown", label: "Markdown (.md)" },
+                    { fmt: "csv", label: "Trades (.csv)" },
+                    { fmt: "latex", label: "LaTeX (.tex)" },
+                    { fmt: "pdf", label: "PDF Brief (.pdf)" },
+                  ] as const
+                ).map((item) => (
+                  <a
+                    key={item.fmt}
+                    href={api.runExportUrl(runDetail.id, item.fmt)}
+                    download
+                    className="rounded-lg border border-border bg-bg px-3 py-1.5 font-mono text-[11px] font-medium text-slate-200 transition hover:border-accent hover:text-accent"
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </div>
+            </div>
+
             {/* Institutional KPI Grid */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[

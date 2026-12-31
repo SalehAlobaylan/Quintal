@@ -54,10 +54,10 @@ This roadmap sequences the rebuild of **Quintal (قنطار)** into **5 focused 
 ## Phase 3: MCP-Native Layer & Research Artifacts
 **Goal:** Make the platform AI-agent operable and publication-ready.
 
-- [ ] Implement **Platform MCP Server (`/mcp`)** via official Python MCP SDK exposing all 11 core tools (`sync_market_data`, `run_backtest`, `run_robustness_check`, `compare_runs`, `dissect_run_trades`, `run_econometrics`, `export_research_report`, etc.) and `research://*` resources.
-- [ ] Add **MCP Hub UI** displaying connection config snippets (Claude Desktop, Cursor, Gemini CLI) and live tool call logs.
-- [ ] Implement **BYO-MCP Registry** so researchers can connect external MCP servers into the workbench.
-- [ ] Build **Research Exporter** generating publication-ready **Markdown**, **CSV**, **LaTeX tables**, and **PDF** briefs from any experiment or comparison.
+- [x] Implement **Platform MCP Server (`/mcp`)** via official Python MCP SDK exposing all 11 core tools (`sync_market_data`, `run_backtest`, `run_robustness_check`, `compare_runs`, `dissect_run_trades`, `run_econometrics`, `export_research_report`, etc.) and `research://*` resources.
+- [x] Add **MCP Hub UI** displaying connection config snippets (Claude Desktop, Cursor, Gemini CLI) and live tool call logs.
+- [x] Implement **BYO-MCP Registry** so researchers can connect external MCP servers into the workbench.
+- [x] Build **Research Exporter** generating publication-ready **Markdown**, **CSV**, **LaTeX tables**, and **PDF** briefs from any experiment or comparison.
 
 **Exit Criteria:** An external MCP client can autonomously run a 3-strategy comparison on TASI, perform a Monte Carlo test on the winner, and export a LaTeX + Markdown summary that is also visible in the web UI.
 

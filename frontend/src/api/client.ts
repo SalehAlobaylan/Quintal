@@ -475,4 +475,106 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }),
+
+  // Phase 3: MCP Hub & Research Exporter
+  getMcpStatus: () => request<McpStatusResponse>("/api/v1/mcp/status"),
+  testMcpTool: (name: string, argumentsObj: Record<string, unknown>) =>
+    request<{ status: string; output: unknown }>("/api/v1/mcp/test-tool", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, arguments: argumentsObj }),
+    }),
+  listMcpConnections: () => request<McpConnectionItem[]>("/api/v1/mcp/connections"),
+  addMcpConnection: (payload: {
+    name: string;
+    endpoint_url: string;
+    transport: string;
+    auth_header_env_key?: string;
+  }) =>
+    request<McpConnectionItem>("/api/v1/mcp/connections", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  toggleMcpConnection: (id: string, enabled: boolean) =>
+    request<{ id: string; enabled: boolean }>(`/api/v1/mcp/connections/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    }),
+  syncMcpConnection: (id: string) =>
+    request<{ id: string; name: string; tools_count: number }>(`/api/v1/mcp/connections/${id}/sync`, {
+      method: "POST",
+    }),
+  deleteMcpConnection: (id: string) =>
+    request<void>(`/api/v1/mcp/connections/${id}`, { method: "DELETE" }),
+
+  runExportUrl: (runId: string, format: "markdown" | "csv" | "latex" | "pdf") =>
+    `/api/v1/reports/runs/${encodeURIComponent(runId)}?format=${format}`,
+  downloadComparisonReport: async (
+    runIds: string[],
+    format: "markdown" | "csv" | "latex" | "pdf"
+  ) => {
+    const res = await fetch("/api/v1/reports/compare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ run_ids: runIds, format }),
+    });
+    if (!res.ok) throw new Error("Export failed");
+    const blob = await res.blob();
+    const extMap = { markdown: "md", csv: "csv", latex: "tex", pdf: "pdf" };
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `quintal_comparison.${extMap[format]}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
 };
+
+export interface McpToolDef {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+}
+
+export interface McpResourceDef {
+  uri: string;
+  name: string;
+  description: string;
+  mimeType: string;
+}
+
+export interface McpCallLog {
+  ts: string;
+  tool: string;
+  source: string;
+  arguments: Record<string, unknown>;
+  status: string;
+  duration_ms: number;
+  error: string | null;
+}
+
+export interface McpStatusResponse {
+  server: { name: string; version: string };
+  endpoint: string;
+  transports: string[];
+  tools: McpToolDef[];
+  resources: McpResourceDef[];
+  call_logs: McpCallLog[];
+  client_configs: Record<string, unknown>;
+}
+
+export interface McpConnectionItem {
+  id: string;
+  name: string;
+  transport: string;
+  endpoint_url: string;
+  auth_header_env_key: string | null;
+  enabled: boolean;
+  discovered_tools: { name: string; description?: string }[];
+  last_synced_at: string | null;
+  created_at: string;
+}

@@ -139,6 +139,31 @@ export function CompareLab() {
 
       {result && (
         <>
+          {/* Export Comparison Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+            <span className="text-xs font-semibold text-slate-300">
+              {isAr ? "تصدير تقرير المقارنة:" : "Export Comparison Report:"}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { fmt: "markdown", label: "Markdown (.md)" },
+                  { fmt: "csv", label: "Matrix (.csv)" },
+                  { fmt: "latex", label: "LaTeX (.tex)" },
+                  { fmt: "pdf", label: "PDF Brief (.pdf)" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.fmt}
+                  onClick={() => api.downloadComparisonReport(selectedIds, item.fmt)}
+                  className="rounded-lg border border-border bg-bg px-3 py-1.5 font-mono text-[11px] font-medium text-slate-200 transition hover:border-accent hover:text-accent"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Normalized Equity Overlay */}
           <div className="rounded-xl border border-border bg-surface p-5">
             <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-slate-300">
