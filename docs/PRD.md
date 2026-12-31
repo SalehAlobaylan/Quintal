@@ -3,7 +3,7 @@
 
 **Status:** Draft v2.0 (Full Pivot — Clean Slate)  
 **Product Name:** **Quintal** / **قنطار** *(Descriptor: Quintal Financial Research / قنطار المالية / FinQuintal)*  
-**Repository:** `StockMarket` (`quintal-mcp`)  
+**Repository:** `Quintal` (`quintal-mcp`)  
 **Primary Focus:** Saudi Stock Market (Tadawul / TASI), Global Equities, Macro-Economics & FinTech Quantitative Research  
 **Languages:** Bilingual (Arabic-first with full RTL + English LTR)
 

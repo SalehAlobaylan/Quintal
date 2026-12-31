@@ -74,7 +74,7 @@ async def mcp_status() -> dict[str, Any]:
                     "quintal": {
                         "command": "python3",
                         "args": ["-m", "app.mcp.stdio_entry"],
-                        "cwd": "/path/to/StockMarket/backend",
+                        "cwd": "/path/to/Quintal/backend",
                     }
                 }
             },

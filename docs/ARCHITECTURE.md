@@ -63,7 +63,7 @@
 ## 2. Repository Structure (Clean Slate)
 
 ```text
-StockMarket/
+Quintal/
 ├── docs/
 │   ├── PRD.md
 │   ├── ARCHITECTURE.md
