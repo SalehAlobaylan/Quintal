@@ -66,7 +66,7 @@ This roadmap sequences the rebuild of **Quintal (قنطار)** into **5 focused 
 ## Phase 4: Learning Track, Polish & Deployment Readiness
 **Goal:** Make the platform welcoming for learners and effortless to deploy whenever ready.
 
-- [ ] Build **Learning Track** with 6–8 canonical strategies, interactive parameter playgrounds, and bilingual (AR/EN) mathematical explanations.
-- [ ] Add optional **Twelve Data / EODHD** provider adapters for higher-tier market data.
-- [ ] Add comprehensive automated test suite (`pytest` for quant math/metrics/DSL parser + Playwright/Vitest for UI).
-- [ ] Add production `Dockerfile`s (backend + frontend) and optional auth toggle for multi-user deployment.
+- [x] Build **Learning Track** with 6–8 canonical strategies, interactive parameter playgrounds, and bilingual (AR/EN) mathematical explanations.
+- [x] Add optional **Twelve Data / EODHD** provider adapters for higher-tier market data.
+- [x] Add comprehensive automated test suite (`pytest` for quant math/metrics/DSL parser + Playwright/Vitest for UI).
+- [x] Add production `Dockerfile`s (backend + frontend) and optional auth toggle for multi-user deployment.

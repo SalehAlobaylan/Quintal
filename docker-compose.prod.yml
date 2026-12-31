@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: quintal-postgres-prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-quintal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quintal}
+      POSTGRES_DB: ${POSTGRES_DB:-quintal}
+    volumes:
+      - quintal_pgdata_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-quintal} -d ${POSTGRES_DB:-quintal}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    container_name: quintal-backend-prod
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      QUINTAL_ENV: production
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-quintal}:${POSTGRES_PASSWORD:-quintal}@postgres:5432/${POSTGRES_DB:-quintal}
+      DATABASE_URL_SYNC: postgresql+psycopg://${POSTGRES_USER:-quintal}:${POSTGRES_PASSWORD:-quintal}@postgres:5432/${POSTGRES_DB:-quintal}
+      QUINTAL_CORS_ORIGINS: ${QUINTAL_CORS_ORIGINS:-http://localhost:8080}
+      QUINTAL_API_KEY: ${QUINTAL_API_KEY:-}
+      FRED_API_KEY: ${FRED_API_KEY:-}
+      TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY:-}
+      EODHD_API_KEY: ${EODHD_API_KEY:-}
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: quintal-frontend-prod
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  quintal_pgdata_prod:

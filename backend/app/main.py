@@ -1,11 +1,13 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1 import analytics, assets, experiments, macro, mcp_hub, reports, strategies
+from app.api.v1 import analytics, assets, experiments, learning, macro, mcp_hub, reports, strategies
+from app.core.auth import is_authorized_request
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.workers.job_runner import start_worker, stop_worker
@@ -37,11 +39,26 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def optional_api_key_middleware(request: Request, call_next):
+    if settings.quintal_api_key and request.url.path != "/health" and request.method != "OPTIONS":
+        ok = is_authorized_request(
+            expected_api_key=settings.quintal_api_key,
+            authorization_header=request.headers.get("authorization"),
+            x_api_key_header=request.headers.get("x-api-key"),
+        )
+        if not ok:
+            return JSONResponse(status_code=401, content={"detail": "Unauthorized: invalid or missing API key"})
+    return await call_next(request)
+
+
 app.include_router(assets.router)
 app.include_router(macro.router)
 app.include_router(strategies.router)
 app.include_router(experiments.router)
 app.include_router(analytics.router)
+app.include_router(learning.router)
 app.include_router(reports.router)
 app.include_router(mcp_hub.mcp_protocol_router)
 app.include_router(mcp_hub.mcp_hub_router)
@@ -61,6 +78,7 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> dict:
         "env": settings.quintal_env,
         "database": db_status,
         "worker": "postgres-skip-locked",
+        "auth_enabled": bool(settings.quintal_api_key),
         "mcp_server": "quintal-mcp (/mcp active)",
     }
 

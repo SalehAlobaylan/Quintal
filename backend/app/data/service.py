@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from datetime import date, datetime, timezone
+from typing import Any
 from uuid import UUID
 
 import pandas as pd
@@ -10,9 +11,29 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.data.base import CandleRecord, DEFAULT_ASSET_SEEDS
+from app.core.config import get_settings
+from app.data.base import CandleRecord, DataProvider, DEFAULT_ASSET_SEEDS
+from app.data.eodhd_provider import EodhdProvider
+from app.data.twelvedata_provider import TwelveDataProvider
 from app.data.yfinance_provider import YFinanceProvider
 from app.db.models import Asset, MarketCandle
+
+
+def resolve_market_provider(provider_name: str = "auto") -> DataProvider:
+    settings = get_settings()
+    name = (provider_name or "auto").strip().lower()
+    if name == "twelvedata":
+        return TwelveDataProvider()
+    if name == "eodhd":
+        return EodhdProvider()
+    if name == "yfinance":
+        return YFinanceProvider()
+    # Auto: prefer configured premium provider if present, else local-first yfinance
+    if settings.twelve_data_api_key:
+        return TwelveDataProvider()
+    if settings.eodhd_api_key:
+        return EodhdProvider()
+    return YFinanceProvider()
 
 
 async def seed_default_assets(db: AsyncSession) -> list[Asset]:
@@ -60,7 +81,6 @@ async def upsert_candles(
         for rec in records
     ]
 
-    # Batch upserts to stay well below Postgres parameter limits
     chunk_size = 500
     for i in range(0, len(rows), chunk_size):
         chunk = rows[i : i + chunk_size]
@@ -89,6 +109,7 @@ async def sync_asset_candles(
     start_date: date,
     end_date: date,
     timeframe: str = "1d",
+    provider_name: str = "auto",
 ) -> tuple[Asset, int]:
     result = await db.execute(select(Asset).where(Asset.ticker == ticker))
     asset = result.scalar_one_or_none()
@@ -106,10 +127,19 @@ async def sync_asset_candles(
         await db.commit()
         await db.refresh(asset)
 
-    provider = YFinanceProvider()
-    records = await asyncio.to_thread(
-        provider.fetch_candles, asset.provider_symbol, start_date, end_date, timeframe
-    )
+    provider = resolve_market_provider(provider_name)
+    try:
+        records = await asyncio.to_thread(
+            provider.fetch_candles, asset.provider_symbol, start_date, end_date, timeframe
+        )
+    except Exception:
+        if provider_name == "auto" and provider.name != "yfinance":
+            fallback = YFinanceProvider()
+            records = await asyncio.to_thread(
+                fallback.fetch_candles, asset.provider_symbol, start_date, end_date, timeframe
+            )
+        else:
+            raise
     count = await upsert_candles(db, asset.id, records, timeframe=timeframe)
     return asset, count
 
@@ -183,3 +213,23 @@ async def get_asset_candle_stats(db: AsyncSession) -> dict[UUID, dict]:
         }
         for row in res.all()
     }
+
+
+async def list_assets_with_stats(db: AsyncSession) -> list[dict[str, Any]]:
+    res = await db.execute(select(Asset).order_by(Asset.exchange, Asset.ticker))
+    assets = res.scalars().all()
+    stats = await get_asset_candle_stats(db)
+    return [
+        {
+            "id": str(a.id),
+            "ticker": a.ticker,
+            "name_en": a.name_en,
+            "name_ar": a.name_ar,
+            "exchange": a.exchange,
+            "currency": a.currency,
+            "bar_count": stats.get(a.id, {}).get("bar_count", 0),
+            "first_ts": stats.get(a.id, {}).get("first_ts"),
+            "last_ts": stats.get(a.id, {}).get("last_ts"),
+        }
+        for a in assets
+    ]

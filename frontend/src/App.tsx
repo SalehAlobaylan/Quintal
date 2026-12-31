@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
+  BookOpen,
   Cpu,
   Database,
   FlaskConical,
@@ -15,6 +16,7 @@ import { CompareLab } from "@/pages/CompareLab";
 import { DataHub } from "@/pages/DataHub";
 import { EconomicsLab } from "@/pages/EconomicsLab";
 import { ExperimentsLab } from "@/pages/ExperimentsLab";
+import { LearningTrack } from "@/pages/LearningTrack";
 import { McpHub } from "@/pages/McpHub";
 import { RobustnessLab } from "@/pages/RobustnessLab";
 import { StrategyLab } from "@/pages/StrategyLab";
@@ -25,10 +27,19 @@ interface HealthResponse {
   env: string;
   database: string;
   worker?: string;
+  auth_enabled?: boolean;
   mcp_server: string;
 }
 
-type TabKey = "data" | "strategy" | "experiments" | "compare" | "robustness" | "economics" | "mcp";
+type TabKey =
+  | "data"
+  | "strategy"
+  | "experiments"
+  | "compare"
+  | "robustness"
+  | "economics"
+  | "mcp"
+  | "learning";
 
 export default function App() {
   const { lang, toggleLang } = useLanguage();
@@ -56,13 +67,14 @@ export default function App() {
     { key: "robustness", icon: ShieldCheck, labelAr: "المتانة", labelEn: "Robustness" },
     { key: "economics", icon: Landmark, labelAr: "الاقتصاد", labelEn: "Economics" },
     { key: "mcp", icon: Cpu, labelAr: "مركز MCP", labelEn: "MCP Hub" },
+    { key: "learning", icon: BookOpen, labelAr: "التعلّم", labelEn: "Learn" },
   ];
 
   return (
     <div className="min-h-screen bg-bg text-slate-100">
       <header className="sticky top-0 z-30 border-b border-border bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3.5">
-          <div className="flex flex-wrap items-center gap-5">
+          <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-accent/40 bg-accent/10 font-mono text-lg font-bold text-accent">
                 Q
@@ -85,7 +97,7 @@ export default function App() {
                   <button
                     key={tab.key}
                     onClick={() => setActiveTab(tab.key)}
-                    className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
                       active
                         ? "bg-accent/15 text-accent"
                         : "text-slate-400 hover:text-slate-200"
@@ -136,6 +148,7 @@ export default function App() {
         {activeTab === "robustness" && <RobustnessLab />}
         {activeTab === "economics" && <EconomicsLab />}
         {activeTab === "mcp" && <McpHub />}
+        {activeTab === "learning" && <LearningTrack />}
       </main>
     </div>
   );

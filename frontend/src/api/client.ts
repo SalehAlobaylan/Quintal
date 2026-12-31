@@ -532,7 +532,78 @@ export const api = {
     a.remove();
     URL.revokeObjectURL(url);
   },
+
+  // Phase 4: Learning Track
+  listLearningModules: () => request<LearningModule[]>("/api/v1/learning/modules"),
+  runLearningPlayground: (payload: {
+    slug: string;
+    ticker?: string;
+    start_date: string;
+    end_date: string;
+    params: Record<string, number>;
+    auto_sync_data?: boolean;
+  }) =>
+    request<LearningPlaygroundResponse>("/api/v1/learning/playground", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  cloneLearningModule: (
+    slug: string,
+    payload: { params: Record<string, number>; custom_name?: string }
+  ) =>
+    request<{ strategy_id: string; strategy_version_id: string; name: string; mode: string }>(
+      `/api/v1/learning/clone/${encodeURIComponent(slug)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }
+    ),
 };
+
+export interface LearningParamDef {
+  name: string;
+  label_en: string;
+  label_ar: string;
+  min: number;
+  max: number;
+  step: number;
+  default: number;
+}
+
+export interface LearningModule {
+  slug: string;
+  title_en: string;
+  title_ar: string;
+  difficulty: string;
+  category: string;
+  mode: "dsl" | "python";
+  default_ticker: string;
+  formula_latex: string;
+  summary_en: string;
+  summary_ar: string;
+  intuition_en: string;
+  intuition_ar: string;
+  pitfalls_en: string;
+  pitfalls_ar: string;
+  params: LearningParamDef[];
+}
+
+export interface LearningPlaygroundResponse {
+  slug: string;
+  ticker: string;
+  rendered: {
+    mode: string;
+    entry_dsl: string | null;
+    exit_dsl: string | null;
+    python_code: string | null;
+    params: Record<string, number>;
+  };
+  metrics: Record<string, number | null>;
+  equity_curve: { date: string; equity: number; drawdown_pct: number }[];
+  num_trades: number;
+}
 
 export interface McpToolDef {
   name: string;

@@ -83,13 +83,14 @@ async def execute_mcp_tool(
 
 async def _dispatch_tool_impl(db: AsyncSession, name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "sync_market_data":
-        return await sync_asset_candles(
+        asset, count = await sync_asset_candles(
             db,
             ticker=args["ticker"],
             start_date=date.fromisoformat(args["start_date"]),
             end_date=date.fromisoformat(args["end_date"]),
             timeframe=args.get("timeframe", "1d"),
         )
+        return {"ticker": asset.ticker, "bars_upserted": count}
 
     if name == "sync_macro_series":
         return await sync_macro_series(
