@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import {
   ColorType,
+  CrosshairMode,
   createChart,
   type SeriesMarker,
   type Time,
@@ -28,23 +29,40 @@ export function CandlestickChart({
       height,
       width: el.clientWidth,
       layout: {
-        background: { type: ColorType.Solid, color: "#111622" },
-        textColor: "#94A3B8",
+        background: { type: ColorType.Solid, color: "#F4F9FF" },
+        textColor: "#475569",
+        fontFamily: "'IBM Plex Mono', monospace",
+        fontSize: 11,
       },
       grid: {
-        vertLines: { color: "rgba(31, 41, 59, 0.45)" },
-        horzLines: { color: "rgba(31, 41, 59, 0.45)" },
+        vertLines: { visible: false },
+        horzLines: { color: "rgba(205, 220, 232, 0.7)" },
       },
-      rightPriceScale: { borderColor: "#1F293B" },
-      timeScale: { borderColor: "#1F293B", timeVisible: false },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: {
+          color: "#2584F5",
+          width: 1,
+          style: 2,
+          labelBackgroundColor: "#0B0F14",
+        },
+        horzLine: {
+          color: "#2584F5",
+          width: 1,
+          style: 2,
+          labelBackgroundColor: "#0B0F14",
+        },
+      },
+      rightPriceScale: { borderColor: "#CDDCE8" },
+      timeScale: { borderColor: "#CDDCE8", timeVisible: false },
     });
 
     const series = chart.addCandlestickSeries({
-      upColor: "#34D399",
-      downColor: "#F43F5E",
+      upColor: "#0E8F63",
+      downColor: "#0B0F14",
       borderVisible: false,
-      wickUpColor: "#34D399",
-      wickDownColor: "#F43F5E",
+      wickUpColor: "#0E8F63",
+      wickDownColor: "#475569",
     });
 
     const formatted = candles.map((c) => ({
@@ -62,7 +80,7 @@ export function CandlestickChart({
         markers.push({
           time: t.entry_ts.slice(0, 10) as Time,
           position: "belowBar",
-          color: "#34D399",
+          color: "#2584F5",
           shape: "arrowUp",
           text: `BUY @ ${t.entry_price.toFixed(2)}`,
         });
@@ -70,9 +88,9 @@ export function CandlestickChart({
           markers.push({
             time: t.exit_ts.slice(0, 10) as Time,
             position: "aboveBar",
-            color: (t.pnl ?? 0) >= 0 ? "#38BDF8" : "#F43F5E",
+            color: (t.pnl ?? 0) >= 0 ? "#0E8F63" : "#CF3434",
             shape: "arrowDown",
-            text: `SELL (${t.exit_reason ?? "sig"})`,
+            text: `EXIT (${t.exit_reason ?? "sig"})`,
           });
         }
       }
@@ -96,7 +114,7 @@ export function CandlestickChart({
   }, [candles, trades, height]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-surface p-2">
+    <div className="q-card overflow-hidden p-3">
       <div ref={containerRef} className="w-full" />
     </div>
   );

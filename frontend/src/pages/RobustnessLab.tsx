@@ -22,11 +22,11 @@ import { useLanguage } from "@/contexts/LanguageContext";
 type SubTab = "sweep" | "walk_forward" | "monte_carlo";
 
 function cellColor(sharpe: number): string {
-  if (sharpe >= 1.2) return "bg-emerald-500/35 border-emerald-400/50 text-emerald-200";
-  if (sharpe >= 0.5) return "bg-emerald-500/20 border-emerald-500/30 text-emerald-300";
-  if (sharpe > 0) return "bg-amber-500/15 border-amber-500/30 text-amber-200";
-  if (sharpe === 0) return "bg-slate-800/60 border-border text-slate-400";
-  return "bg-rose-500/25 border-rose-500/40 text-rose-200";
+  if (sharpe >= 1.2) return "bg-q-positiveBg border-q-positive/40 text-q-positive";
+  if (sharpe >= 0.5) return "bg-q-subtle border-q-azure/40 text-q-azureDeep";
+  if (sharpe > 0) return "bg-q-canvas border-q-powder text-q-obsidian";
+  if (sharpe === 0) return "bg-q-surface border-q-slate text-q-inkMuted";
+  return "bg-q-negativeBg border-q-negative/30 text-q-negative";
 }
 
 export function RobustnessLab() {
@@ -133,19 +133,19 @@ export function RobustnessLab() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold">
-            {isAr ? "مختبر المتانة وكشف الإفراط في الملاءمة" : "Robustness & Overfitting Lab"}
-          </h2>
-          <p className="text-xs text-slate-400">
-            {isAr
-              ? "اختبر ثبات المعاملات عبر خرائط الحرارة، والتحقق المتدرج (Walk-Forward)، ومحاكاة مونت كارلو لمخاطر الذيل."
-              : "Stress-test strategies with 2D parameter heatmaps, rolling Walk-Forward OOS folds, and deterministic Monte Carlo resampling."}
+          <p className="q-eyebrow">
+            {isAr ? "04 // مختبر المتانة وكشف الإفراط في الملاءمة" : "04 // Robustness & Overfitting Lab"}
           </p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-q-obsidian">
+            {isAr
+              ? "خرائط المعاملات، التحقق المتدرج، ومحاكاة مونت كارلو"
+              : "Parameter Sensitivity, Walk-Forward OOS & Monte Carlo"}
+          </h2>
         </div>
 
-        <div className="flex rounded-lg border border-border bg-bg p-1">
+        <div className="flex rounded-full border border-q-slate bg-q-subtle p-1">
           {[
             { k: "sweep" as SubTab, icon: Grid3X3, en: "Param Heatmap", ar: "خريطة المعاملات" },
             { k: "walk_forward" as SubTab, icon: ShieldCheck, en: "Walk-Forward", ar: "التحقق المتدرج" },
@@ -159,8 +159,10 @@ export function RobustnessLab() {
                   setSubTab(t.k);
                   setErrorMsg(null);
                 }}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                  subTab === t.k ? "bg-accent/15 text-accent" : "text-slate-400 hover:text-slate-200"
+                className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                  subTab === t.k
+                    ? "bg-q-obsidian text-q-surface shadow-sm"
+                    : "text-q-inkSecondary hover:text-q-obsidian"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -172,7 +174,7 @@ export function RobustnessLab() {
       </div>
 
       {errorMsg && (
-        <div className="rounded-lg border border-loss/40 bg-loss/10 p-3 text-xs text-loss">
+        <div className="rounded-inner border border-q-negative/30 bg-q-negativeBg p-3.5 text-xs font-medium text-q-negative">
           {errorMsg}
         </div>
       )}
@@ -180,88 +182,92 @@ export function RobustnessLab() {
       {/* SUBTAB 1: PARAMETER SWEEP HEATMAP */}
       {subTab === "sweep" && (
         <div className="space-y-5">
-          <div className="grid gap-4 rounded-xl border border-border bg-surface p-5 md:grid-cols-3">
+          <div className="q-card grid gap-4 p-6 md:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Ticker</label>
+              <label className="q-eyebrow mb-1.5 block">Ticker</label>
               <input
                 dir="ltr"
                 value={sweepTicker}
                 onChange={(e) => setSweepTicker(e.target.value)}
-                className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs"
+                className="q-input w-full font-mono text-xs"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-slate-400">
+              <label className="q-eyebrow mb-1.5 block">
                 {isAr ? "تاريخ البداية" : "Start Date"}
               </label>
               <input
                 type="date"
                 value={sweepStart}
                 onChange={(e) => setSweepStart(e.target.value)}
-                className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs"
+                className="q-input w-full font-mono text-xs"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-slate-400">
+              <label className="q-eyebrow mb-1.5 block">
                 {isAr ? "تاريخ النهاية" : "End Date"}
               </label>
               <input
                 type="date"
                 value={sweepEnd}
                 onChange={(e) => setSweepEnd(e.target.value)}
-                className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs"
+                className="q-input w-full font-mono text-xs"
               />
             </div>
 
-            <div className="md:col-span-3 grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2 md:col-span-3">
               <div>
-                <label className="mb-1 block font-mono text-xs text-profit">Entry Template</label>
+                <label className="mb-1.5 block font-mono text-xs font-medium text-q-positive">
+                  ENTRY TEMPLATE
+                </label>
                 <input
                   dir="ltr"
                   value={entryTpl}
                   onChange={(e) => setEntryTpl(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs"
+                  className="q-code-bay w-full px-3.5 py-2.5 text-xs text-q-powder"
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-xs text-loss">Exit Template</label>
+                <label className="mb-1.5 block font-mono text-xs font-medium text-q-negative">
+                  EXIT TEMPLATE
+                </label>
                 <input
                   dir="ltr"
                   value={exitTpl}
                   onChange={(e) => setExitTpl(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs"
+                  className="q-code-bay w-full px-3.5 py-2.5 text-xs text-q-surface"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Param X Name & Values</label>
+              <label className="q-eyebrow mb-1.5 block">Param X Name &amp; Values</label>
               <div className="flex gap-2" dir="ltr">
                 <input
                   value={xName}
                   onChange={(e) => setXName(e.target.value)}
-                  className="w-24 rounded-lg border border-border bg-bg px-2.5 py-2 font-mono text-xs"
+                  className="q-input w-24 font-mono text-xs"
                 />
                 <input
                   value={xVals}
                   onChange={(e) => setXVals(e.target.value)}
-                  className="flex-1 rounded-lg border border-border bg-bg px-2.5 py-2 font-mono text-xs"
+                  className="q-input flex-1 font-mono text-xs"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Param Y Name & Values</label>
+              <label className="q-eyebrow mb-1.5 block">Param Y Name &amp; Values</label>
               <div className="flex gap-2" dir="ltr">
                 <input
                   value={yName}
                   onChange={(e) => setYName(e.target.value)}
-                  className="w-24 rounded-lg border border-border bg-bg px-2.5 py-2 font-mono text-xs"
+                  className="q-input w-24 font-mono text-xs"
                 />
                 <input
                   value={yVals}
                   onChange={(e) => setYVals(e.target.value)}
-                  className="flex-1 rounded-lg border border-border bg-bg px-2.5 py-2 font-mono text-xs"
+                  className="q-input flex-1 font-mono text-xs"
                 />
               </div>
             </div>
@@ -270,7 +276,7 @@ export function RobustnessLab() {
               <button
                 onClick={() => sweepMutation.mutate()}
                 disabled={sweepMutation.isPending}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-bg transition hover:opacity-90 disabled:opacity-50"
+                className="q-btn-primary flex w-full items-center justify-center gap-2 px-4 py-2.5 text-xs disabled:opacity-50"
               >
                 <Play className="h-3.5 w-3.5" />
                 {sweepMutation.isPending
@@ -285,41 +291,45 @@ export function RobustnessLab() {
           </div>
 
           {sweepRes && (
-            <div className="space-y-4 rounded-xl border border-border bg-surface p-5">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex gap-6">
-                  <div>
-                    <p className="text-[11px] text-slate-400">
-                      {isAr ? "نسبة الاستقرار (الخلايا الرابحة)" : "Stability Score (Profitable Cells)"}
+            <div className="space-y-5">
+              {/* Deep Obsidian Verdict Banner */}
+              <div className="q-obsidian-card flex flex-wrap items-center justify-between gap-6 p-6">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-q-powder/80">
+                    {isAr ? "نسبة الاستقرار الإحصائي" : "Parameter Stability Score"}
+                  </p>
+                  <p className="mt-1 font-mono text-4xl font-semibold text-q-powder tabular-nums">
+                    {sweepRes.stability_pct}%
+                  </p>
+                </div>
+                {sweepRes.best_cell && (
+                  <div className="text-end" dir="ltr">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      Best Cell (Sharpe)
                     </p>
-                    <p className="font-mono text-lg font-bold text-profit">
-                      {sweepRes.stability_pct}%
+                    <p className="mt-1 font-mono text-sm font-semibold text-q-surface">
+                      {sweepRes.param_x_name}={sweepRes.best_cell.x}
+                      {sweepRes.param_y_name
+                        ? `, ${sweepRes.param_y_name}=${sweepRes.best_cell.y}`
+                        : ""}{" "}
+                      → Sharpe {sweepRes.best_cell.sharpe_ratio} (
+                      {sweepRes.best_cell.total_return_pct}%)
                     </p>
                   </div>
-                  {sweepRes.best_cell && (
-                    <div>
-                      <p className="text-[11px] text-slate-400">
-                        {isAr ? "أفضل تركيبة (Sharpe)" : "Best Parameter Cell (Sharpe)"}
-                      </p>
-                      <p className="font-mono text-sm font-semibold text-accent" dir="ltr">
-                        {sweepRes.param_x_name}={sweepRes.best_cell.x}
-                        {sweepRes.param_y_name ? `, ${sweepRes.param_y_name}=${sweepRes.best_cell.y}` : ""}{" "}
-                        → Sharpe {sweepRes.best_cell.sharpe_ratio} ({sweepRes.best_cell.total_return_pct}%)
-                      </p>
-                    </div>
-                  )}
-                </div>
+                )}
               </div>
 
-              <div className="overflow-x-auto" dir="ltr">
-                <table className="w-full border-separate border-spacing-1.5 text-center font-mono text-xs">
+              <div className="q-card overflow-x-auto p-5" dir="ltr">
+                <table className="w-full border-separate border-spacing-1.5 text-center font-mono text-xs tabular-nums">
                   <thead>
                     <tr>
-                      <th className="p-2 text-start text-[11px] text-slate-400">
-                        {sweepRes.param_y_name ? `${sweepRes.param_y_name} \\ ${sweepRes.param_x_name}` : sweepRes.param_x_name}
+                      <th className="p-2 text-start text-[11px] text-q-inkMuted">
+                        {sweepRes.param_y_name
+                          ? `${sweepRes.param_y_name} \\ ${sweepRes.param_x_name}`
+                          : sweepRes.param_x_name}
                       </th>
                       {sweepRes.param_x_values.map((xv) => (
-                        <th key={xv} className="p-2 text-slate-300">
+                        <th key={xv} className="p-2 text-q-obsidian">
                           {xv}
                         </th>
                       ))}
@@ -328,7 +338,7 @@ export function RobustnessLab() {
                   <tbody>
                     {(sweepRes.param_y_values ?? [null]).map((yv) => (
                       <tr key={String(yv)}>
-                        <td className="p-2 text-start font-semibold text-slate-300">
+                        <td className="p-2 text-start font-semibold text-q-obsidian">
                           {yv !== null ? yv : "Result"}
                         </td>
                         {sweepRes.param_x_values.map((xv) => {
@@ -337,14 +347,14 @@ export function RobustnessLab() {
                           return (
                             <td
                               key={xv}
-                              className={`rounded-lg border p-2.5 ${cellColor(cell.sharpe_ratio)}`}
+                              className={`rounded-inner border p-3 ${cellColor(cell.sharpe_ratio)}`}
                             >
                               <div className="font-bold">S: {cell.sharpe_ratio}</div>
-                              <div className="text-[10px] opacity-90">
+                              <div className="text-[11px] font-medium">
                                 {cell.total_return_pct >= 0 ? "+" : ""}
                                 {cell.total_return_pct}%
                               </div>
-                              <div className="text-[9px] opacity-70">
+                              <div className="mt-0.5 text-[10px] opacity-75">
                                 DD {cell.max_drawdown_pct}% · {cell.num_trades}t
                               </div>
                             </td>
@@ -363,15 +373,15 @@ export function RobustnessLab() {
       {/* SUBTAB 2: WALK-FORWARD VALIDATION */}
       {subTab === "walk_forward" && (
         <div className="space-y-5">
-          <div className="grid gap-4 rounded-xl border border-border bg-surface p-5 md:grid-cols-3">
+          <div className="q-card grid gap-4 p-6 md:grid-cols-3">
             <div className="md:col-span-2">
-              <label className="mb-1 block text-xs text-slate-400">
+              <label className="q-eyebrow mb-1.5 block">
                 {isAr ? "استراتيجية DSL محفوظة" : "Saved DSL Strategy"}
               </label>
               <select
                 value={wfVersionId || dslStrategies[0]?.latest_version?.id || ""}
                 onChange={(e) => setWfVersionId(e.target.value)}
-                className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs"
+                className="q-input w-full text-xs"
               >
                 {dslStrategies.map((s) => (
                   <option key={s.id} value={s.latest_version?.id}>
@@ -381,47 +391,47 @@ export function RobustnessLab() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Ticker</label>
+              <label className="q-eyebrow mb-1.5 block">Ticker</label>
               <input
                 dir="ltr"
                 value={wfTicker}
                 onChange={(e) => setWfTicker(e.target.value)}
-                className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs"
+                className="q-input w-full font-mono text-xs"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Start Date</label>
+              <label className="q-eyebrow mb-1.5 block">Start Date</label>
               <input
                 type="date"
                 value={wfStart}
                 onChange={(e) => setWfStart(e.target.value)}
-                className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs"
+                className="q-input w-full font-mono text-xs"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-slate-400">End Date</label>
+              <label className="q-eyebrow mb-1.5 block">End Date</label>
               <input
                 type="date"
                 value={wfEnd}
                 onChange={(e) => setWfEnd(e.target.value)}
-                className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs"
+                className="q-input w-full font-mono text-xs"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="mb-1 block text-xs text-slate-400">Folds</label>
+                <label className="q-eyebrow mb-1.5 block">Folds</label>
                 <input
                   type="number"
                   min={2}
                   max={8}
                   value={wfFolds}
                   onChange={(e) => setWfFolds(Number(e.target.value))}
-                  className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs"
+                  className="q-input w-full font-mono text-xs"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-slate-400">IS Ratio</label>
+                <label className="q-eyebrow mb-1.5 block">IS Ratio</label>
                 <input
                   type="number"
                   step={0.05}
@@ -429,7 +439,7 @@ export function RobustnessLab() {
                   max={0.85}
                   value={wfRatio}
                   onChange={(e) => setWfRatio(Number(e.target.value))}
-                  className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs"
+                  className="q-input w-full font-mono text-xs"
                 />
               </div>
             </div>
@@ -438,7 +448,7 @@ export function RobustnessLab() {
               <button
                 onClick={() => wfMutation.mutate()}
                 disabled={wfMutation.isPending || dslStrategies.length === 0}
-                className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-bg transition hover:opacity-90 disabled:opacity-40"
+                className="q-btn-primary flex items-center gap-2 px-4 py-2.5 text-xs disabled:opacity-40"
               >
                 <Play className="h-3.5 w-3.5" />
                 {wfMutation.isPending
@@ -453,31 +463,35 @@ export function RobustnessLab() {
           </div>
 
           {wfRes && (
-            <div className="space-y-5 rounded-xl border border-border bg-surface p-5">
-              <div className="grid gap-3 sm:grid-cols-4">
-                <div className="rounded-lg border border-border bg-bg p-3">
-                  <p className="text-[11px] text-slate-400">Avg IS Sharpe</p>
-                  <p className="font-mono text-lg font-bold text-slate-100">{wfRes.avg_is_sharpe}</p>
+            <div className="q-card space-y-5 p-6">
+              <div className="grid gap-4 sm:grid-cols-4">
+                <div className="q-card-subtle p-4">
+                  <p className="q-eyebrow">Avg IS Sharpe</p>
+                  <p className="mt-1 font-mono text-xl font-semibold text-q-obsidian tabular-nums">
+                    {wfRes.avg_is_sharpe}
+                  </p>
                 </div>
-                <div className="rounded-lg border border-border bg-bg p-3">
-                  <p className="text-[11px] text-slate-400">Avg OOS Sharpe</p>
+                <div className="q-card-subtle p-4">
+                  <p className="q-eyebrow">Avg OOS Sharpe</p>
                   <p
-                    className={`font-mono text-lg font-bold ${
-                      wfRes.avg_oos_sharpe >= 0 ? "text-profit" : "text-loss"
+                    className={`mt-1 font-mono text-xl font-semibold tabular-nums ${
+                      wfRes.avg_oos_sharpe >= 0 ? "text-q-positive" : "text-q-negative"
                     }`}
                   >
                     {wfRes.avg_oos_sharpe}
                   </p>
                 </div>
-                <div className="rounded-lg border border-border bg-bg p-3">
-                  <p className="text-[11px] text-slate-400">OOS Consistency</p>
-                  <p className="font-mono text-lg font-bold text-accent">
+                <div className="q-obsidian-card p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-q-powder/80">
+                    OOS Consistency
+                  </p>
+                  <p className="mt-1 font-mono text-xl font-semibold text-q-powder tabular-nums">
                     {wfRes.oos_consistency_pct}%
                   </p>
                 </div>
-                <div className="rounded-lg border border-border bg-bg p-3">
-                  <p className="text-[11px] text-slate-400">OOS / IS Ratio</p>
-                  <p className="font-mono text-lg font-bold text-slate-200">
+                <div className="q-card-subtle p-4">
+                  <p className="q-eyebrow">OOS / IS Ratio</p>
+                  <p className="mt-1 font-mono text-xl font-semibold text-q-obsidian tabular-nums">
                     {wfRes.degradation_ratio ?? "—"}
                   </p>
                 </div>
@@ -486,15 +500,35 @@ export function RobustnessLab() {
               <div className="h-64 w-full" dir="ltr">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={wfRes.folds}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                    <XAxis dataKey="fold" stroke="#64748b" tickFormatter={(v) => `Fold ${v}`} />
-                    <YAxis stroke="#64748b" />
+                    <CartesianGrid strokeDasharray="3 4" stroke="#CDDCE8" vertical={false} />
+                    <XAxis
+                      dataKey="fold"
+                      tick={{ fill: "#64748B", fontSize: 10, fontFamily: "IBM Plex Mono" }}
+                      tickFormatter={(v) => `Fold ${v}`}
+                    />
+                    <YAxis tick={{ fill: "#64748B", fontSize: 10, fontFamily: "IBM Plex Mono" }} />
                     <Tooltip
-                      contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155", fontSize: "11px" }}
+                      contentStyle={{
+                        backgroundColor: "#0B0F14",
+                        border: "1px solid #233040",
+                        borderRadius: "12px",
+                        color: "#F4F9FF",
+                        fontSize: "11px",
+                      }}
                     />
                     <Legend wrapperStyle={{ fontSize: "11px" }} />
-                    <Bar dataKey="is_return_pct" name="In-Sample Return %" fill="#38bdf8" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="oos_return_pct" name="Out-of-Sample Return %" fill="#10b981" radius={[4, 4, 0, 0]} />
+                    <Bar
+                      dataKey="is_return_pct"
+                      name="In-Sample Return %"
+                      fill="#2584F5"
+                      radius={[6, 6, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="oos_return_pct"
+                      name="Out-of-Sample Return %"
+                      fill="#0B0F14"
+                      radius={[6, 6, 0, 0]}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -506,15 +540,15 @@ export function RobustnessLab() {
       {/* SUBTAB 3: MONTE CARLO */}
       {subTab === "monte_carlo" && (
         <div className="space-y-5">
-          <div className="grid gap-4 rounded-xl border border-border bg-surface p-5 md:grid-cols-4">
+          <div className="q-card grid gap-4 p-6 md:grid-cols-4">
             <div className="md:col-span-2">
-              <label className="mb-1 block text-xs text-slate-400">
+              <label className="q-eyebrow mb-1.5 block">
                 {isAr ? "تجربة مكتملة" : "Completed Experiment Run"}
               </label>
               <select
                 value={mcRunId || runs[0]?.id || ""}
                 onChange={(e) => setMcRunId(e.target.value)}
-                className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs"
+                className="q-input w-full text-xs"
               >
                 {runs.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -524,7 +558,7 @@ export function RobustnessLab() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Iterations</label>
+              <label className="q-eyebrow mb-1.5 block">Iterations</label>
               <input
                 type="number"
                 min={100}
@@ -532,23 +566,23 @@ export function RobustnessLab() {
                 step={100}
                 value={mcIter}
                 onChange={(e) => setMcIter(Number(e.target.value))}
-                className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs"
+                className="q-input w-full font-mono text-xs"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Seed</label>
+              <label className="q-eyebrow mb-1.5 block">Seed</label>
               <input
                 type="number"
                 value={mcSeed}
                 onChange={(e) => setMcSeed(Number(e.target.value))}
-                className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs"
+                className="q-input w-full font-mono text-xs"
               />
             </div>
             <div className="md:col-span-4">
               <button
                 onClick={() => mcMutation.mutate()}
                 disabled={mcMutation.isPending || runs.length === 0}
-                className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-bg transition hover:opacity-90 disabled:opacity-40"
+                className="q-btn-primary flex items-center gap-2 px-4 py-2.5 text-xs disabled:opacity-40"
               >
                 <Play className="h-3.5 w-3.5" />
                 {isAr ? "تشغيل محاكاة مونت كارلو" : "Run Monte Carlo Simulation"}
@@ -557,42 +591,44 @@ export function RobustnessLab() {
           </div>
 
           {mcRes && (
-            <div className="space-y-4 rounded-xl border border-border bg-surface p-5">
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-lg border border-border bg-bg p-3">
-                  <p className="text-[11px] text-slate-400">
+            <div className="q-card space-y-5 p-6">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="q-obsidian-card p-5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-q-powder/80">
                     {isAr ? "احتمالية الربح" : "Probability of Profit"}
                   </p>
-                  <p className="font-mono text-xl font-bold text-profit">{mcRes.prob_profit_pct}%</p>
+                  <p className="mt-1 font-mono text-3xl font-semibold text-q-powder tabular-nums">
+                    {mcRes.prob_profit_pct}%
+                  </p>
                 </div>
-                <div className="rounded-lg border border-border bg-bg p-3">
-                  <p className="text-[11px] text-slate-400">
+                <div className="q-card-subtle p-5">
+                  <p className="q-eyebrow">
                     {isAr ? "احتمالية خسارة > 20%" : "Prob. of >20% Loss"}
                   </p>
-                  <p className="font-mono text-xl font-bold text-loss">
+                  <p className="mt-1 font-mono text-3xl font-semibold text-q-negative tabular-nums">
                     {mcRes.prob_drawdown_over_20_pct}%
                   </p>
                 </div>
-                <div className="rounded-lg border border-border bg-bg p-3">
-                  <p className="text-[11px] text-slate-400">
+                <div className="q-card-subtle p-5">
+                  <p className="q-eyebrow">
                     {isAr ? "المسارات × الصفقات" : "Simulated Paths × Trades"}
                   </p>
-                  <p className="font-mono text-xl font-bold text-accent">
+                  <p className="mt-1 font-mono text-2xl font-semibold text-q-obsidian tabular-nums">
                     {mcRes.iterations} × {mcRes.num_trades_per_path}
                   </p>
                 </div>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-lg border border-border bg-bg p-4">
-                  <h4 className="mb-3 text-xs font-semibold text-slate-300">
+              <div className="grid gap-5 md:grid-cols-2">
+                <div className="rounded-inner border border-q-slate bg-q-canvas/70 p-4">
+                  <h4 className="q-eyebrow mb-3">
                     {isAr ? "توزيع رأس المال النهائي (Percentiles)" : "Final Equity Percentiles"}
                   </h4>
-                  <div className="grid grid-cols-5 gap-2 text-center font-mono text-xs">
+                  <div className="grid grid-cols-5 gap-2 text-center font-mono text-xs tabular-nums">
                     {(["p5", "p25", "p50", "p75", "p95"] as const).map((k) => (
-                      <div key={k} className="rounded border border-border bg-surface p-2">
-                        <div className="text-[10px] uppercase text-slate-400">{k}</div>
-                        <div className="mt-1 font-bold text-slate-100">
+                      <div key={k} className="rounded-lg border border-q-slate bg-q-surface p-2.5">
+                        <div className="text-[10px] uppercase text-q-inkMuted">{k}</div>
+                        <div className="mt-1 font-semibold text-q-obsidian">
                           {mcRes.final_equity_percentiles[k].toLocaleString()}
                         </div>
                       </div>
@@ -600,15 +636,15 @@ export function RobustnessLab() {
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-border bg-bg p-4">
-                  <h4 className="mb-3 text-xs font-semibold text-slate-300">
+                <div className="rounded-inner border border-q-slate bg-q-canvas/70 p-4">
+                  <h4 className="q-eyebrow mb-3">
                     {isAr ? "توزيع أقصى تراجع (Max Drawdown %)" : "Max Drawdown Percentiles (%)"}
                   </h4>
-                  <div className="grid grid-cols-5 gap-2 text-center font-mono text-xs">
+                  <div className="grid grid-cols-5 gap-2 text-center font-mono text-xs tabular-nums">
                     {(["p5", "p25", "p50", "p75", "p95"] as const).map((k) => (
-                      <div key={k} className="rounded border border-border bg-surface p-2">
-                        <div className="text-[10px] uppercase text-slate-400">{k}</div>
-                        <div className="mt-1 font-bold text-loss">
+                      <div key={k} className="rounded-lg border border-q-slate bg-q-surface p-2.5">
+                        <div className="text-[10px] uppercase text-q-inkMuted">{k}</div>
+                        <div className="mt-1 font-semibold text-q-negative">
                           {mcRes.max_drawdown_percentiles[k]}%
                         </div>
                       </div>

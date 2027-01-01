@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Play, Search } from "lucide-react";
+import { Play, Search, Sparkles } from "lucide-react";
 import { api, type RunDetail, type RunTrade } from "@/api/client";
 import { CandlestickChart } from "@/components/charts/CandlestickChart";
 import { EquityChart } from "@/components/charts/EquityChart";
@@ -79,361 +79,449 @@ export function ExperimentsLab() {
   });
 
   const m = runDetail?.metrics ?? {};
+  const totalRet = Number(m.total_return_pct ?? 0);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-4">
-      {/* Left: Runner Config & History */}
-      <div className="space-y-4">
-        <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-            {isAr ? "تشغيل تجربة Backtest" : "Run Reproducible Backtest"}
-          </h3>
-
-          <div>
-            <label className="mb-1 block text-[11px] text-slate-400">
-              {isAr ? "الخوارزمية" : "Strategy Version"}
-            </label>
-            <select
-              value={strategyVersionId}
-              onChange={(e) => setStrategyVersionId(e.target.value)}
-              className="w-full rounded-lg border border-border bg-bg px-2.5 py-2 text-xs"
-            >
-              <option value="">{isAr ? "اختر خوارزمية..." : "Select strategy..."}</option>
-              {strategies.map((s) =>
-                s.latest_version ? (
-                  <option key={s.latest_version.id} value={s.latest_version.id}>
-                    {s.name} (v{s.latest_version.version_number})
-                  </option>
-                ) : null
-              )}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="mb-1 block text-[11px] text-slate-400">
-                {isAr ? "السهم" : "Ticker"}
-              </label>
-              <input
-                value={ticker}
-                onChange={(e) => setTicker(e.target.value)}
-                className="w-full rounded-lg border border-border bg-bg px-2.5 py-1.5 font-mono text-xs"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] text-slate-400">
-                {isAr ? "المؤشر" : "Benchmark"}
-              </label>
-              <input
-                value={benchmark}
-                onChange={(e) => setBenchmark(e.target.value)}
-                className="w-full rounded-lg border border-border bg-bg px-2.5 py-1.5 font-mono text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="rounded-lg border border-border bg-bg px-2 py-1.5 font-mono text-[11px]"
-            />
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="rounded-lg border border-border bg-bg px-2 py-1.5 font-mono text-[11px]"
-            />
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="mb-1 block text-[10px] text-slate-400">Capital</label>
-              <input
-                type="number"
-                value={capital}
-                onChange={(e) => setCapital(Number(e.target.value))}
-                className="w-full rounded-lg border border-border bg-bg px-2 py-1.5 font-mono text-xs"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[10px] text-slate-400">Comm %</label>
-              <input
-                type="number"
-                step="0.01"
-                value={commission}
-                onChange={(e) => setCommission(Number(e.target.value))}
-                className="w-full rounded-lg border border-border bg-bg px-2 py-1.5 font-mono text-xs"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[10px] text-slate-400">Slip bps</label>
-              <input
-                type="number"
-                value={slippage}
-                onChange={(e) => setSlippage(Number(e.target.value))}
-                className="w-full rounded-lg border border-border bg-bg px-2 py-1.5 font-mono text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="mb-1 block text-[10px] text-loss">SL %</label>
-              <input
-                type="number"
-                value={stopLoss}
-                onChange={(e) => setStopLoss(e.target.value)}
-                placeholder="—"
-                className="w-full rounded-lg border border-border bg-bg px-2 py-1.5 font-mono text-xs"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[10px] text-profit">TP %</label>
-              <input
-                type="number"
-                value={takeProfit}
-                onChange={(e) => setTakeProfit(e.target.value)}
-                placeholder="—"
-                className="w-full rounded-lg border border-border bg-bg px-2 py-1.5 font-mono text-xs"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[10px] text-amber-400">Trail %</label>
-              <input
-                type="number"
-                value={trailingStop}
-                onChange={(e) => setTrailingStop(e.target.value)}
-                placeholder="—"
-                className="w-full rounded-lg border border-border bg-bg px-2 py-1.5 font-mono text-xs"
-              />
-            </div>
-          </div>
-
-          {errMsg && (
-            <div className="rounded-lg border border-loss/40 bg-loss/10 p-2.5 text-[11px] text-loss">
-              {errMsg}
-            </div>
-          )}
-
-          <button
-            onClick={() => runMutation.mutate()}
-            disabled={runMutation.isPending || !strategyVersionId}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-accent py-2.5 text-xs font-semibold text-bg transition hover:opacity-90 disabled:opacity-50"
-          >
-            <Play className="h-3.5 w-3.5" />
-            {runMutation.isPending
-              ? isAr
-                ? "جارٍ التنفيذ..."
-                : "Running..."
-              : isAr
-                ? "تشغيل الاختبار"
-                : "Run Backtest"}
-          </button>
-        </div>
-
-        {/* Run History */}
-        <div className="rounded-xl border border-border bg-surface p-4">
-          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-300">
-            {isAr ? `سجل التجارب (${runs.length})` : `Experiment Runs (${runs.length})`}
-          </h3>
-          <div className="max-h-72 space-y-2 overflow-y-auto">
-            {runs.map((r) => {
-              const ret = Number(r.metrics?.total_return_pct ?? 0);
-              return (
-                <div
-                  key={r.id}
-                  onClick={() => {
-                    setSelectedRunId(r.id);
-                    setSelectedTrade(null);
-                  }}
-                  className={`cursor-pointer rounded-lg border p-2.5 text-xs transition ${
-                    activeRunId === r.id
-                      ? "border-accent bg-accent/10"
-                      : "border-border bg-bg hover:border-accent/40"
-                  }`}
-                >
-                  <div className="flex items-center justify-between font-mono">
-                    <span className="font-semibold text-slate-200">{r.tickers.join(", ")}</span>
-                    <span className={ret >= 0 ? "text-profit" : "text-loss"}>
-                      {ret >= 0 ? "+" : ""}
-                      {ret.toFixed(2)}%
-                    </span>
-                  </div>
-                  <p className="mt-1 font-mono text-[10px] text-slate-400">
-                    {r.start_date} → {r.end_date} · Sharpe {String(r.metrics?.sharpe_ratio ?? "—")}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+    <div className="space-y-6">
+      <div>
+        <p className="q-eyebrow">
+          {isAr ? "03 // مختبر التجارب والاختبار الخلفي" : "03 // Reproducible Backtest Experiments"}
+        </p>
+        <h2 className="mt-1 text-2xl font-semibold tracking-tight text-q-obsidian">
+          {isAr
+            ? "تشريح العوائد والصفقات بدقة تداول تاسي"
+            : "Backtest Telemetry, Equity Divergence & Trade Dissection"}
+        </h2>
       </div>
 
-      {/* Right: Real Metrics, Charts & Trade Dissection */}
-      <div className="space-y-5 lg:col-span-3">
-        {!runDetail ? (
-          <div className="rounded-xl border border-dashed border-border bg-surface/50 py-20 text-center text-xs text-slate-400">
-            {isAr
-              ? "اختر خوارزمية من المختبر وشغّل أول تجربة لعرض النتائج الحقيقية."
-              : "Select a saved strategy and run your first backtest to inspect real metrics and trades."}
-          </div>
-        ) : (
-          <>
-            {/* Export Research Artifact Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
-              <span className="text-xs font-semibold text-slate-300">
-                {isAr ? "تصدير التقرير البحثي:" : "Export Research Brief:"}
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {(
-                  [
-                    { fmt: "markdown", label: "Markdown (.md)" },
-                    { fmt: "csv", label: "Trades (.csv)" },
-                    { fmt: "latex", label: "LaTeX (.tex)" },
-                    { fmt: "pdf", label: "PDF Brief (.pdf)" },
-                  ] as const
-                ).map((item) => (
-                  <a
-                    key={item.fmt}
-                    href={api.runExportUrl(runDetail.id, item.fmt)}
-                    download
-                    className="rounded-lg border border-border bg-bg px-3 py-1.5 font-mono text-[11px] font-medium text-slate-200 transition hover:border-accent hover:text-accent"
-                  >
-                    {item.label}
-                  </a>
-                ))}
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Left: Runner Config & History */}
+        <div className="space-y-5 lg:col-span-3">
+          <div className="q-card space-y-3.5 p-5">
+            <h3 className="q-eyebrow">
+              {isAr ? "تشغيل تجربة Backtest" : "Configure Backtest Run"}
+            </h3>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-q-inkSecondary">
+                {isAr ? "الخوارزمية" : "Strategy Version"}
+              </label>
+              <select
+                value={strategyVersionId}
+                onChange={(e) => setStrategyVersionId(e.target.value)}
+                className="q-input w-full text-xs"
+              >
+                <option value="">{isAr ? "اختر خوارزمية..." : "Select strategy..."}</option>
+                {strategies.map((s) =>
+                  s.latest_version ? (
+                    <option key={s.latest_version.id} value={s.latest_version.id}>
+                      {s.name} (v{s.latest_version.version_number})
+                    </option>
+                  ) : null
+                )}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-q-inkSecondary">
+                  {isAr ? "السهم" : "Ticker"}
+                </label>
+                <input
+                  value={ticker}
+                  onChange={(e) => setTicker(e.target.value)}
+                  className="q-input w-full font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-q-inkSecondary">
+                  {isAr ? "المؤشر" : "Benchmark"}
+                </label>
+                <input
+                  value={benchmark}
+                  onChange={(e) => setBenchmark(e.target.value)}
+                  className="q-input w-full font-mono text-xs"
+                />
               </div>
             </div>
 
-            {/* Institutional KPI Grid */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[
-                { label: "Total Return", val: `${m.total_return_pct ?? 0}%`, pos: Number(m.total_return_pct) >= 0 },
-                { label: "CAGR", val: `${m.cagr_pct ?? 0}%`, pos: Number(m.cagr_pct) >= 0 },
-                { label: "Sharpe / Sortino", val: `${m.sharpe_ratio ?? 0} / ${m.sortino_ratio ?? 0}` },
-                { label: "Max Drawdown", val: `-${m.max_drawdown_pct ?? 0}%`, neg: true },
-                { label: "Alpha / Beta", val: `${m.alpha_pct ?? "—"}% / ${m.beta ?? "—"}` },
-                { label: "Win Rate / PF", val: `${m.win_rate_pct ?? 0}% / ${m.profit_factor ?? 0}` },
-                { label: "VaR / CVaR (95%)", val: `${m.var_95_pct ?? 0}% / ${m.cvar_95_pct ?? 0}%` },
-                { label: "Snapshot Hash", val: runDetail.data_snapshot_hash?.slice(0, 10) ?? "—" },
-              ].map((kpi) => (
-                <div key={kpi.label} className="rounded-xl border border-border bg-surface p-3.5">
-                  <p className="text-[10px] uppercase tracking-wider text-slate-400">{kpi.label}</p>
-                  <p
-                    className={`mt-1 font-mono text-base font-bold ${
-                      kpi.neg ? "text-loss" : kpi.pos ? "text-profit" : "text-slate-100"
-                    }`}
-                  >
-                    {kpi.val}
-                  </p>
-                </div>
-              ))}
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="q-input font-mono text-[11px]"
+              />
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="q-input font-mono text-[11px]"
+              />
             </div>
 
-            {/* Real Equity & Drawdown Charts */}
-            <EquityChart points={runDetail.equity_points} isAr={isAr} />
-
-            {/* Real Candlestick + Trade Markers */}
-            {runCandles.length > 0 && (
+            <div className="grid grid-cols-3 gap-2">
               <div>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
-                  {isAr
-                    ? "شارت الشموع مع إشارات الدخول والخروج الحقيقية"
-                    : "Candlestick Chart with Executed Trade Markers"}
-                </h3>
-                <CandlestickChart candles={runCandles} trades={runDetail.trades} height={340} />
+                <label className="mb-1 block text-[10px] font-medium text-q-inkMuted">Capital</label>
+                <input
+                  type="number"
+                  value={capital}
+                  onChange={(e) => setCapital(Number(e.target.value))}
+                  className="q-input w-full px-2 py-1.5 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-medium text-q-inkMuted">Comm %</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={commission}
+                  onChange={(e) => setCommission(Number(e.target.value))}
+                  className="q-input w-full px-2 py-1.5 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-medium text-q-inkMuted">Slip bps</label>
+                <input
+                  type="number"
+                  value={slippage}
+                  onChange={(e) => setSlippage(Number(e.target.value))}
+                  className="q-input w-full px-2 py-1.5 font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold text-q-negative">SL %</label>
+                <input
+                  type="number"
+                  value={stopLoss}
+                  onChange={(e) => setStopLoss(e.target.value)}
+                  placeholder="—"
+                  className="q-input w-full px-2 py-1.5 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold text-q-positive">TP %</label>
+                <input
+                  type="number"
+                  value={takeProfit}
+                  onChange={(e) => setTakeProfit(e.target.value)}
+                  placeholder="—"
+                  className="q-input w-full px-2 py-1.5 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10px] font-semibold text-q-warning">Trail %</label>
+                <input
+                  type="number"
+                  value={trailingStop}
+                  onChange={(e) => setTrailingStop(e.target.value)}
+                  placeholder="—"
+                  className="q-input w-full px-2 py-1.5 font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            {errMsg && (
+              <div className="rounded-inner border border-q-negative/30 bg-q-negativeBg p-2.5 text-[11px] font-medium text-q-negative">
+                {errMsg}
               </div>
             )}
 
-            {/* Trade Dissection Ledger */}
-            <div className="rounded-xl border border-border bg-surface">
-              <div className="flex items-center justify-between border-b border-border px-4 py-3 text-xs">
-                <span className="font-semibold uppercase tracking-wider text-slate-300">
-                  {isAr
-                    ? `تشريح الصفقات (${runDetail.trades.length}) — اضغط على أي صفقة لفحص المؤشرات`
-                    : `Trade Dissection Ledger (${runDetail.trades.length}) — Click a trade to inspect indicator snapshot`}
-                </span>
+            <button
+              onClick={() => runMutation.mutate()}
+              disabled={runMutation.isPending || !strategyVersionId}
+              className="q-btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-xs disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {runMutation.isPending
+                ? isAr
+                  ? "جارٍ التنفيذ..."
+                  : "Running..."
+                : isAr
+                  ? "تشغيل الاختبار"
+                  : "Run Backtest"}
+            </button>
+          </div>
+
+          {/* Run History */}
+          <div className="q-card p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="q-eyebrow">{isAr ? "سجل التجارب" : "Run History"}</h3>
+              <span className="rounded-full bg-q-subtle px-2 py-0.5 font-mono text-[10px] text-q-azureDeep">
+                {runs.length}
+              </span>
+            </div>
+            <div className="max-h-72 space-y-2 overflow-y-auto">
+              {runs.map((r) => {
+                const ret = Number(r.metrics?.total_return_pct ?? 0);
+                return (
+                  <div
+                    key={r.id}
+                    onClick={() => {
+                      setSelectedRunId(r.id);
+                      setSelectedTrade(null);
+                    }}
+                    className={`cursor-pointer rounded-inner border p-3 text-xs transition ${
+                      activeRunId === r.id
+                        ? "border-q-azure bg-q-subtle shadow-sm"
+                        : "border-q-slate bg-q-canvas/60 hover:border-q-powder hover:bg-q-subtle/50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-mono">
+                      <span className="font-semibold text-q-obsidian">{r.tickers.join(", ")}</span>
+                      <span
+                        className={`font-semibold tabular-nums ${
+                          ret >= 0 ? "text-q-positive" : "text-q-negative"
+                        }`}
+                      >
+                        {ret >= 0 ? "+" : ""}
+                        {ret.toFixed(2)}%
+                      </span>
+                    </div>
+                    <p className="mt-1 font-mono text-[10px] text-q-inkMuted tabular-nums">
+                      {r.start_date} → {r.end_date} · Sharpe {String(r.metrics?.sharpe_ratio ?? "—")}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Deep Obsidian Hero + Charts + Trade Ledger */}
+        <div className="space-y-5 lg:col-span-9">
+          {!runDetail ? (
+            <div className="q-card flex flex-col items-center justify-center py-24 text-center">
+              <div className="q-orbital-pulse mb-4 h-12 w-12 rounded-full border-2 border-q-powder bg-q-subtle" />
+              <p className="text-sm font-medium text-q-obsidian">
+                {isAr ? "لا توجد تجربة محددة بعد" : "No Backtest Experiment Selected"}
+              </p>
+              <p className="mt-1 text-xs text-q-inkSecondary">
+                {isAr
+                  ? "اختر خوارزمية من المختبر وشغّل أول تجربة لعرض النتائج الحقيقية."
+                  : "Select a saved strategy and run a backtest to inspect real metrics and trades."}
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Hero Deep Obsidian Alpha Focal Card + Supporting Metrics Strip */}
+              <div className="grid gap-5 lg:grid-cols-12">
+                <div className="q-obsidian-card flex flex-col justify-between p-6 lg:col-span-5">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-q-powder/80">
+                        {isAr ? "ملخص أداء الاستراتيجية" : "Strategy Alpha · Verified Run"}
+                      </span>
+                      <Sparkles className="h-4 w-4 text-q-azure" />
+                    </div>
+                    <div className="mt-3 flex items-baseline gap-2">
+                      <span className="font-mono text-4xl font-semibold tracking-tight text-q-powder tabular-nums">
+                        {totalRet >= 0 ? "+" : ""}
+                        {totalRet.toFixed(2)}%
+                      </span>
+                      <span className="text-xs text-slate-400">TOTAL</span>
+                    </div>
+                    <div className="mt-5 grid grid-cols-2 gap-3 border-t border-q-obsidianBorder pt-4 text-xs">
+                      <div>
+                        <div className="text-slate-400">Sharpe / Sortino</div>
+                        <div className="mt-0.5 font-mono text-sm font-semibold text-q-surface tabular-nums">
+                          {String(m.sharpe_ratio ?? 0)} / {String(m.sortino_ratio ?? 0)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400">Max Drawdown</div>
+                        <div className="mt-0.5 font-mono text-sm font-semibold text-rose-300 tabular-nums">
+                          -{String(m.max_drawdown_pct ?? 0)}%
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400">CAGR</div>
+                        <div className="mt-0.5 font-mono text-sm font-semibold text-q-surface tabular-nums">
+                          {String(m.cagr_pct ?? 0)}%
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400">Alpha / Beta</div>
+                        <div className="mt-0.5 font-mono text-sm font-semibold text-q-powder tabular-nums">
+                          {String(m.alpha_pct ?? "—")}% / {String(m.beta ?? "—")}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-1.5 border-t border-q-obsidianBorder pt-4">
+                    {(
+                      [
+                        { fmt: "markdown", label: ".md" },
+                        { fmt: "csv", label: ".csv" },
+                        { fmt: "latex", label: ".tex" },
+                        { fmt: "pdf", label: "PDF Brief" },
+                      ] as const
+                    ).map((item) => (
+                      <a
+                        key={item.fmt}
+                        href={api.runExportUrl(runDetail.id, item.fmt)}
+                        download
+                        className="rounded-full bg-q-obsidianSurface px-3 py-1 font-mono text-[10px] font-medium text-q-powder transition hover:bg-q-azure hover:text-white"
+                      >
+                        {item.label}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Supporting Institutional Telemetry Cards */}
+                <div className="grid grid-cols-2 gap-4 lg:col-span-7">
+                  {[
+                    {
+                      label: isAr ? "نسبة الربح / عامل الربح" : "Win Rate / Profit Factor",
+                      val: `${m.win_rate_pct ?? 0}% / ${m.profit_factor ?? 0}`,
+                      sub: `${runDetail.trades.length} ${isAr ? "صفقة منفذة" : "executed trades"}`,
+                    },
+                    {
+                      label: "VaR / CVaR (95%)",
+                      val: `${m.var_95_pct ?? 0}% / ${m.cvar_95_pct ?? 0}%`,
+                      sub: isAr ? "مخاطر الذيل الإحصائية" : "Tail risk distribution",
+                    },
+                    {
+                      label: isAr ? "الأصول والنطاق" : "Universe & Window",
+                      val: runDetail.tickers.join(", "),
+                      sub: `${runDetail.start_date} → ${runDetail.end_date}`,
+                    },
+                    {
+                      label: isAr ? "بصمة اللقطة SHA-256" : "Snapshot Hash (SHA-256)",
+                      val: runDetail.data_snapshot_hash?.slice(0, 12) ?? "—",
+                      sub: isAr ? "إعادة إنتاج حتمية" : "Deterministic reproducibility",
+                    },
+                  ].map((kpi) => (
+                    <div key={kpi.label} className="q-card flex flex-col justify-between p-5">
+                      <p className="q-eyebrow">{kpi.label}</p>
+                      <p className="mt-2 font-mono text-lg font-semibold text-q-obsidian tabular-nums">
+                        {kpi.val}
+                      </p>
+                      <p className="mt-1 text-[11px] text-q-inkMuted">{kpi.sub}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              {selectedTrade && (
-                <div className="border-b border-border bg-bg/80 p-4 text-xs">
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 font-semibold text-accent">
-                      <Search className="h-3.5 w-3.5" />
-                      {isAr ? "لقطة المؤشرات لحظة الدخول والخروج" : "Indicator Snapshot (Entry vs. Exit)"}
-                    </span>
-                    <button
-                      onClick={() => setSelectedTrade(null)}
-                      className="text-slate-400 hover:text-slate-200"
-                    >
-                      ×
-                    </button>
-                  </div>
-                  <div className="grid gap-3 md:grid-cols-2" dir="ltr">
-                    <pre className="overflow-x-auto rounded-lg border border-border bg-surface p-3 font-mono text-[11px] text-profit">
-                      {`ENTRY (${selectedTrade.entry_ts.slice(0, 10)})\n${JSON.stringify(
-                        selectedTrade.indicator_snapshot?.entry ?? {},
-                        null,
-                        2
-                      )}`}
-                    </pre>
-                    <pre className="overflow-x-auto rounded-lg border border-border bg-surface p-3 font-mono text-[11px] text-slate-300">
-                      {`EXIT (${selectedTrade.exit_ts?.slice(0, 10) ?? "OPEN"} · ${selectedTrade.exit_reason})\n${JSON.stringify(
-                        selectedTrade.indicator_snapshot?.exit ?? {},
-                        null,
-                        2
-                      )}`}
-                    </pre>
-                  </div>
+              {/* Real Equity & Drawdown Charts */}
+              <EquityChart points={runDetail.equity_points} isAr={isAr} />
+
+              {/* Real Candlestick + Trade Markers */}
+              {runCandles.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="q-eyebrow px-1">
+                    {isAr
+                      ? "شارت الشموع مع إشارات الدخول والخروج الحقيقية"
+                      : "Candlestick Chart with Executed Trade Markers"}
+                  </h3>
+                  <CandlestickChart candles={runCandles} trades={runDetail.trades} height={340} />
                 </div>
               )}
 
-              <div className="max-h-80 overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="sticky top-0 border-b border-border bg-bg text-slate-400">
-                    <tr>
-                      <th className="px-3 py-2.5 text-start">Entry</th>
-                      <th className="px-3 py-2.5 text-start">Exit</th>
-                      <th className="px-3 py-2.5 text-start">Reason</th>
-                      <th className="px-3 py-2.5 text-end">Entry Px</th>
-                      <th className="px-3 py-2.5 text-end">Exit Px</th>
-                      <th className="px-3 py-2.5 text-end">Qty</th>
-                      <th className="px-3 py-2.5 text-end">P&amp;L</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border font-mono">
-                    {runDetail.trades.map((t) => (
-                      <tr
-                        key={t.id}
-                        onClick={() => setSelectedTrade(t)}
-                        className={`cursor-pointer transition hover:bg-bg/60 ${
-                          selectedTrade?.id === t.id ? "bg-accent/10" : ""
-                        }`}
+              {/* Trade Dissection Ledger */}
+              <div className="q-card overflow-hidden">
+                <div className="flex items-center justify-between border-b border-q-slate px-5 py-3.5">
+                  <span className="q-eyebrow">
+                    {isAr
+                      ? `تشريح الصفقات (${runDetail.trades.length}) — اضغط على أي صفقة لفحص المؤشرات`
+                      : `Trade Dissection Ledger (${runDetail.trades.length}) — Click a row for indicator snapshot`}
+                  </span>
+                </div>
+
+                {selectedTrade && (
+                  <div className="border-b border-q-slate bg-q-subtle/60 p-4 text-xs">
+                    <div className="mb-2.5 flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 font-semibold text-q-azureDeep">
+                        <Search className="h-3.5 w-3.5" />
+                        {isAr
+                          ? "لقطة المؤشرات لحظة الدخول والخروج"
+                          : "Indicator Snapshot (Entry vs. Exit)"}
+                      </span>
+                      <button
+                        onClick={() => setSelectedTrade(null)}
+                        className="rounded px-2 py-0.5 text-q-inkSecondary hover:bg-q-surface hover:text-q-obsidian"
                       >
-                        <td className="px-3 py-2">{t.entry_ts.slice(0, 10)}</td>
-                        <td className="px-3 py-2">{t.exit_ts?.slice(0, 10) ?? "—"}</td>
-                        <td className="px-3 py-2 text-slate-400">{t.exit_reason}</td>
-                        <td className="px-3 py-2 text-end">{t.entry_price.toFixed(2)}</td>
-                        <td className="px-3 py-2 text-end">{t.exit_price?.toFixed(2) ?? "—"}</td>
-                        <td className="px-3 py-2 text-end">{t.quantity}</td>
-                        <td
-                          className={`px-3 py-2 text-end font-semibold ${
-                            (t.pnl ?? 0) >= 0 ? "text-profit" : "text-loss"
+                        ✕
+                      </button>
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-2" dir="ltr">
+                      <pre className="q-code-bay overflow-x-auto p-3.5 text-[11px] text-emerald-300">
+                        {`ENTRY (${selectedTrade.entry_ts.slice(0, 10)})\n${JSON.stringify(
+                          selectedTrade.indicator_snapshot?.entry ?? {},
+                          null,
+                          2
+                        )}`}
+                      </pre>
+                      <pre className="q-code-bay overflow-x-auto p-3.5 text-[11px] text-q-powder">
+                        {`EXIT (${selectedTrade.exit_ts?.slice(0, 10) ?? "OPEN"} · ${selectedTrade.exit_reason})\n${JSON.stringify(
+                          selectedTrade.indicator_snapshot?.exit ?? {},
+                          null,
+                          2
+                        )}`}
+                      </pre>
+                    </div>
+                  </div>
+                )}
+
+                <div className="max-h-80 overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead className="sticky top-0 border-b border-q-slate bg-q-canvas text-[11px] uppercase tracking-wider text-q-inkMuted">
+                      <tr>
+                        <th className="px-4 py-2.5 text-start">Entry</th>
+                        <th className="px-4 py-2.5 text-start">Exit</th>
+                        <th className="px-4 py-2.5 text-start">Reason</th>
+                        <th className="px-4 py-2.5 text-end">Entry Px</th>
+                        <th className="px-4 py-2.5 text-end">Exit Px</th>
+                        <th className="px-4 py-2.5 text-end">Qty</th>
+                        <th className="px-4 py-2.5 text-end">P&amp;L</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-q-subtle font-mono tabular-nums">
+                      {runDetail.trades.map((t) => (
+                        <tr
+                          key={t.id}
+                          onClick={() => setSelectedTrade(t)}
+                          className={`cursor-pointer transition hover:bg-q-subtle/60 ${
+                            selectedTrade?.id === t.id ? "bg-q-subtle" : ""
                           }`}
                         >
-                          {(t.pnl ?? 0) >= 0 ? "+" : ""}
-                          {(t.pnl ?? 0).toFixed(2)} ({(t.pnl_pct ?? 0).toFixed(1)}%)
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                          <td className="px-4 py-2.5 text-q-obsidian">{t.entry_ts.slice(0, 10)}</td>
+                          <td className="px-4 py-2.5 text-q-inkSecondary">
+                            {t.exit_ts?.slice(0, 10) ?? "—"}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <span className="rounded-full bg-q-canvas px-2 py-0.5 text-[10px] text-q-inkSecondary">
+                              {t.exit_reason}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 text-end text-q-obsidian">
+                            {t.entry_price.toFixed(2)}
+                          </td>
+                          <td className="px-4 py-2.5 text-end text-q-obsidian">
+                            {t.exit_price?.toFixed(2) ?? "—"}
+                          </td>
+                          <td className="px-4 py-2.5 text-end text-q-inkSecondary">{t.quantity}</td>
+                          <td
+                            className={`px-4 py-2.5 text-end font-semibold ${
+                              (t.pnl ?? 0) >= 0 ? "text-q-positive" : "text-q-negative"
+                            }`}
+                          >
+                            {(t.pnl ?? 0) >= 0 ? "+" : ""}
+                            {(t.pnl ?? 0).toFixed(2)} ({(t.pnl_pct ?? 0).toFixed(1)}%)
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

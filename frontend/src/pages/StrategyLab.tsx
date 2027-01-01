@@ -167,29 +167,30 @@ export function StrategyLab() {
   });
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
-      <div className="space-y-4 lg:col-span-2">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="grid gap-6 lg:grid-cols-12">
+      <div className="space-y-5 lg:col-span-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold">
-              {isAr ? "مختبر الخوارزميات (DSL & Python SDK)" : "Algorithm & Strategy Lab"}
-            </h2>
-            <p className="text-xs text-slate-400">
-              {isAr
-                ? "صمم استراتيجياتك بمعادلات DSL ديناميكية أو عبر Python SDK المعزول مع إصدارات غير قابلة للتعديل."
-                : "Author strategies in Dynamic DSL or sandboxed Python SDK with immutable version history."}
+            <p className="q-eyebrow">
+              {isAr ? "02 // مختبر بناء الخوارزميات" : "02 // Strategy & Algorithm Lab"}
             </p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-q-obsidian">
+              {isAr ? "محرك DSL وبيئة Python SDK المعزولة" : "Dynamic DSL & Sandboxed Python SDK"}
+            </h2>
           </div>
 
-          <div className="flex rounded-lg border border-border bg-bg p-1">
+          {/* Segmented Mode Pill */}
+          <div className="flex rounded-full border border-q-slate bg-q-subtle p-1">
             <button
               onClick={() => {
                 setMode("dsl");
                 setSelectedStrategy(null);
                 setPyValidation(null);
               }}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                mode === "dsl" ? "bg-accent/15 text-accent" : "text-slate-400 hover:text-slate-200"
+              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                mode === "dsl"
+                  ? "bg-q-obsidian text-q-surface shadow-sm"
+                  : "text-q-inkSecondary hover:text-q-obsidian"
               }`}
             >
               <Code2 className="h-3.5 w-3.5" />
@@ -201,10 +202,10 @@ export function StrategyLab() {
                 setSelectedStrategy(null);
                 setDslValidation(null);
               }}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 mode === "python"
-                  ? "bg-accent/15 text-accent"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-q-obsidian text-q-surface shadow-sm"
+                  : "text-q-inkSecondary hover:text-q-obsidian"
               }`}
             >
               <Terminal className="h-3.5 w-3.5" />
@@ -227,7 +228,7 @@ export function StrategyLab() {
                     setExitDsl(tpl.exit);
                     setDslValidation(null);
                   }}
-                  className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-slate-300 transition hover:border-accent/50"
+                  className="rounded-full border border-q-slate bg-q-surface px-3.5 py-1.5 text-xs font-medium text-q-inkSecondary transition hover:border-q-azure hover:bg-q-subtle hover:text-q-obsidian"
                 >
                   {tpl.name}
                 </button>
@@ -243,7 +244,7 @@ export function StrategyLab() {
                     setParamsJson(tpl.params);
                     setPyValidation(null);
                   }}
-                  className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-slate-300 transition hover:border-accent/50"
+                  className="rounded-full border border-q-slate bg-q-surface px-3.5 py-1.5 text-xs font-medium text-q-inkSecondary transition hover:border-q-azure hover:bg-q-subtle hover:text-q-obsidian"
                 >
                   {tpl.name}
                 </button>
@@ -251,27 +252,27 @@ export function StrategyLab() {
         </div>
 
         {/* Authoring Card */}
-        <div className="space-y-4 rounded-xl border border-border bg-surface p-5">
-          <div className="grid gap-3 sm:grid-cols-2">
+        <div className="q-card space-y-5 p-6">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs text-slate-400">
+              <label className="q-eyebrow mb-1.5 block">
                 {isAr ? "اسم الخوارزمية" : "Strategy Name"}
               </label>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={isAr ? "مثلاً: تاسي ارتداد RSI(10)" : "e.g., TASI RSI(10) Reversion"}
-                className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs"
+                className="q-input w-full text-xs"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-slate-400">
-                {isAr ? "التصنيف البحثي" : "Category"}
+              <label className="q-eyebrow mb-1.5 block">
+                {isAr ? "التصنيف البحثي" : "Research Category"}
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs"
+                className="q-input w-full text-xs"
               >
                 <option value="mean_reversion">Mean Reversion</option>
                 <option value="momentum">Momentum</option>
@@ -282,81 +283,86 @@ export function StrategyLab() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-slate-400">
-              {isAr ? "الفرضية أو الوصف" : "Hypothesis / Notes"}
+            <label className="q-eyebrow mb-1.5 block">
+              {isAr ? "الفرضية أو الوصف" : "Hypothesis / Research Notes"}
             </label>
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={isAr ? "وصف مختصر لسلوك الخوارزمية..." : "Brief research hypothesis..."}
-              className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-xs"
+              className="q-input w-full text-xs"
             />
           </div>
 
+          {/* Recessed Deep Obsidian Code Instrument Bay (DESIGN.md §7.5) */}
           {mode === "dsl" ? (
-            <>
+            <div className="space-y-4">
               <div>
-                <label className="mb-1 block font-mono text-xs text-profit">
-                  {isAr ? "شرط الدخول (Entry DSL)" : "Entry Signal (DSL)"}
+                <label className="mb-1.5 flex items-center justify-between font-mono text-xs font-medium text-q-positive">
+                  <span>{isAr ? "شرط الدخول (Entry DSL)" : "ENTRY SIGNAL // DSL"}</span>
+                  <span className="text-[10px] text-q-inkMuted">AST VERIFIED</span>
                 </label>
                 <textarea
                   dir="ltr"
                   rows={2}
                   value={entryDsl}
                   onChange={(e) => setEntryDsl(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-bg p-3 font-mono text-xs text-slate-100"
+                  className="q-code-bay w-full p-3.5 text-xs text-q-powder focus:border-q-azure focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-xs text-loss">
-                  {isAr ? "شرط الخروج (Exit DSL)" : "Exit Signal (DSL)"}
+                <label className="mb-1.5 flex items-center justify-between font-mono text-xs font-medium text-q-negative">
+                  <span>{isAr ? "شرط الخروج (Exit DSL)" : "EXIT SIGNAL // DSL"}</span>
+                  <span className="text-[10px] text-q-inkMuted">RISK EXIT</span>
                 </label>
                 <textarea
                   dir="ltr"
                   rows={2}
                   value={exitDsl}
                   onChange={(e) => setExitDsl(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-bg p-3 font-mono text-xs text-slate-100"
+                  className="q-code-bay w-full p-3.5 text-xs text-q-surface focus:border-q-azure focus:outline-none"
                 />
               </div>
-            </>
+            </div>
           ) : (
-            <>
+            <div className="space-y-4">
               <div>
-                <label className="mb-1 block font-mono text-xs text-accent">
-                  {isAr
-                    ? "كود Python المعزول (متاح: pd, np, math, indicators)"
-                    : "Sandboxed Python SDK (pre-injected: pd, np, math, indicators)"}
+                <label className="mb-1.5 flex items-center justify-between font-mono text-xs font-medium text-q-azureDeep">
+                  <span>
+                    {isAr
+                      ? "كود Python المعزول (متاح: pd, np, math, indicators)"
+                      : "SANDBOXED PYTHON SDK // pd, np, math, indicators"}
+                  </span>
                 </label>
                 <textarea
                   dir="ltr"
                   rows={12}
                   value={pythonCode}
                   onChange={(e) => setPythonCode(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-bg p-3 font-mono text-xs leading-relaxed text-slate-100"
+                  className="q-code-bay w-full p-4 text-xs leading-relaxed text-[#E2EEFF] focus:border-q-azure focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-xs text-slate-400">
+                <label className="q-eyebrow mb-1.5 block">
                   {isAr ? "المعاملات الافتراضية (JSON)" : "Default Parameters (JSON)"}
                 </label>
                 <input
                   dir="ltr"
                   value={paramsJson}
                   onChange={(e) => setParamsJson(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs text-slate-100"
+                  className="q-input w-full font-mono text-xs"
                 />
               </div>
-            </>
+            </div>
           )}
 
           {dslValidation && mode === "dsl" && (
             <div
-              className={`rounded-lg border p-3 text-xs ${
+              className={`rounded-inner border p-3.5 text-xs ${
                 dslValidation.is_valid
-                  ? "border-profit/40 bg-profit/10 text-profit"
-                  : "border-loss/40 bg-loss/10 text-loss"
+                  ? "border-q-positive/30 bg-q-positiveBg text-q-positive"
+                  : "border-q-negative/30 bg-q-negativeBg text-q-negative"
               }`}
             >
               <div className="flex items-center gap-2 font-semibold">
@@ -374,7 +380,7 @@ export function StrategyLab() {
                     : "DSL Validation Failed"}
               </div>
               {!dslValidation.is_valid && (
-                <ul className="mt-2 list-disc ps-5 text-slate-200">
+                <ul className="mt-2 list-disc ps-5 text-q-obsidian">
                   {[...dslValidation.entry.errors, ...dslValidation.exit.errors].map((e, i) => (
                     <li key={i}>{e}</li>
                   ))}
@@ -385,10 +391,10 @@ export function StrategyLab() {
 
           {pyValidation && mode === "python" && (
             <div
-              className={`rounded-lg border p-3 text-xs ${
+              className={`rounded-inner border p-3.5 text-xs ${
                 pyValidation.is_valid
-                  ? "border-profit/40 bg-profit/10 text-profit"
-                  : "border-loss/40 bg-loss/10 text-loss"
+                  ? "border-q-positive/30 bg-q-positiveBg text-q-positive"
+                  : "border-q-negative/30 bg-q-negativeBg text-q-negative"
               }`}
             >
               <div className="flex items-center gap-2 font-semibold">
@@ -406,7 +412,7 @@ export function StrategyLab() {
                     : "Python Sandbox Validation Failed"}
               </div>
               {!pyValidation.is_valid && (
-                <ul className="mt-2 list-disc ps-5 text-slate-200">
+                <ul className="mt-2 list-disc ps-5 text-q-obsidian">
                   {pyValidation.errors.map((e, i) => (
                     <li key={i}>{e}</li>
                   ))}
@@ -416,24 +422,24 @@ export function StrategyLab() {
           )}
 
           {errorMsg && (
-            <div className="rounded-lg border border-loss/40 bg-loss/10 p-3 text-xs text-loss">
+            <div className="rounded-inner border border-q-negative/30 bg-q-negativeBg p-3 text-xs font-medium text-q-negative">
               {errorMsg}
             </div>
           )}
 
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3 pt-1">
             <button
               onClick={() => validateMutation.mutate()}
               disabled={validateMutation.isPending}
-              className="flex items-center gap-2 rounded-lg border border-border bg-bg px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-accent/50"
+              className="q-btn-soft flex items-center gap-2 px-4 py-2 text-xs"
             >
-              <Code2 className="h-3.5 w-3.5 text-accent" />
+              <Code2 className="h-3.5 w-3.5 text-q-azure" />
               {isAr ? "تحقق عبر المحلل (AST)" : "Validate AST"}
             </button>
             <button
               onClick={() => saveMutation.mutate()}
               disabled={saveMutation.isPending || !name.trim()}
-              className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-bg transition hover:opacity-90 disabled:opacity-50"
+              className="q-btn-primary flex items-center gap-2 px-4 py-2 text-xs disabled:opacity-50"
             >
               <Save className="h-3.5 w-3.5" />
               {isAr ? "حفظ كخوارزمية جديدة (v1)" : "Save as New (v1)"}
@@ -442,9 +448,9 @@ export function StrategyLab() {
               <button
                 onClick={() => newVersionMutation.mutate()}
                 disabled={newVersionMutation.isPending}
-                className="flex items-center gap-2 rounded-lg border border-accent/50 bg-accent/10 px-4 py-2 text-xs font-semibold text-accent transition hover:bg-accent/20"
+                className="q-btn-obsidian flex items-center gap-2 px-4 py-2 text-xs"
               >
-                <GitBranch className="h-3.5 w-3.5" />
+                <GitBranch className="h-3.5 w-3.5 text-q-powder" />
                 {isAr
                   ? `حفظ إصدار جديد v${(selectedStrategy.latest_version?.version_number ?? 1) + 1}`
                   : `Commit Version v${(selectedStrategy.latest_version?.version_number ?? 1) + 1}`}
@@ -454,16 +460,19 @@ export function StrategyLab() {
         </div>
       </div>
 
-      {/* Saved Strategies */}
-      <div className="rounded-xl border border-border bg-surface p-4">
-        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-300">
-          {isAr
-            ? `الخوارزميات المحفوظة (${strategies.length})`
-            : `Saved Strategies (${strategies.length})`}
-        </h3>
+      {/* Right Column: Saved Strategies Vault */}
+      <div className="q-card h-fit p-5 lg:col-span-4">
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="q-eyebrow">
+            {isAr ? "الخوارزميات المحفوظة" : "Saved Strategy Vault"}
+          </h3>
+          <span className="rounded-full bg-q-subtle px-2.5 py-0.5 font-mono text-[11px] font-medium text-q-azureDeep">
+            {strategies.length}
+          </span>
+        </div>
         <div className="space-y-2.5">
           {strategies.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-500">
+            <p className="py-10 text-center text-xs text-q-inkSecondary">
               {isAr ? "لا توجد خوارزميات محفوظة بعد." : "No strategies saved yet."}
             </p>
           ) : (
@@ -484,21 +493,21 @@ export function StrategyLab() {
                     setExitDsl(s.latest_version?.exit_dsl || "");
                   }
                 }}
-                className={`cursor-pointer rounded-lg border bg-bg p-3 transition ${
+                className={`cursor-pointer rounded-inner border p-3.5 transition ${
                   selectedStrategy?.id === s.id
-                    ? "border-accent"
-                    : "border-border hover:border-accent/40"
+                    ? "border-q-azure bg-q-subtle shadow-sm"
+                    : "border-q-slate bg-q-canvas/60 hover:border-q-powder hover:bg-q-subtle/60"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
-                      <p className="text-xs font-semibold text-slate-100">{s.name}</p>
-                      <span className="rounded bg-surface px-1.5 py-0.5 font-mono text-[9px] uppercase text-accent">
+                      <p className="text-xs font-semibold text-q-obsidian">{s.name}</p>
+                      <span className="rounded-full bg-q-obsidian px-2 py-0.5 font-mono text-[9px] font-medium uppercase text-q-powder">
                         {s.mode}
                       </span>
                     </div>
-                    <p className="mt-0.5 font-mono text-[10px] text-slate-400">
+                    <p className="mt-1 font-mono text-[10px] text-q-inkMuted">
                       v{s.latest_version?.version_number ?? 1} · {s.category}
                     </p>
                   </div>
@@ -507,13 +516,13 @@ export function StrategyLab() {
                       e.stopPropagation();
                       deleteMutation.mutate(s.id);
                     }}
-                    className="rounded p-1 text-slate-500 hover:text-loss"
+                    className="rounded p-1 text-q-inkMuted hover:bg-q-negativeBg hover:text-q-negative"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 {s.mode === "dsl" && s.latest_version?.entry_dsl && (
-                  <p dir="ltr" className="mt-2 truncate font-mono text-[10px] text-profit">
+                  <p dir="ltr" className="mt-2 truncate font-mono text-[10px] text-q-azureDeep">
                     IN: {s.latest_version.entry_dsl}
                   </p>
                 )}
