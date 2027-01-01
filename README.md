@@ -1,8 +1,8 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/quintal-lockup-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/quintal-lockup-light.svg" />
-    <img alt="QUINTAL | قنطار" src="docs/assets/quintal-lockup-light.svg" width="420" />
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/quintal-lockup-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/quintal-lockup-light.png" />
+    <img alt="QUINTAL | قنطار" src="docs/assets/quintal-lockup-light.png" width="460" />
   </picture>
 </div>
 
