@@ -26,3 +26,6 @@ frontend/.vite/
 .idea/
 *.swp
 *.log
+
+# Local Uploaded Economic PDF Assets
+backend/data/econ_reports/

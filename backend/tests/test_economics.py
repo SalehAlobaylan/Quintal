@@ -156,3 +156,108 @@ def test_economics_fastapi_endpoints():
     )
     assert r3.status_code == 200
     assert r3.json()["summary"]["output_multiplier"] > 1.0
+
+
+def test_pdf_stream_extraction_and_reconciliation():
+    import asyncio
+    import zlib
+
+    from app.economics import extract_fiscal_figures, extract_pdf_pages, ingest_pdf_report
+
+    # Build a valid compressed PDF binary containing a fiscal budget table
+    content_stream = (
+        b"BT\n/F1 12 Tf\n"
+        b"(Saudi Arabia FY2027 General Budget Statement) Tj\n"
+        b"(Oil Revenue: 687.0 SAR bn) Tj\n"
+        b"(Non-Oil Revenue: 515.0 SAR bn) Tj\n"
+        b"(Total Revenue: 1,202.0 SAR bn) Tj\n"
+        b"(Total Expenditure: 1,392.0 SAR bn) Tj\n"
+        b"(Fiscal Balance: (190.0) SAR bn) Tj\n"
+        b"ET\n"
+    )
+    compressed = zlib.compress(content_stream)
+    pdf_bytes = (
+        b"%PDF-1.4\n"
+        b"1 0 obj << /Length " + str(len(compressed)).encode() + b" /Filter /FlateDecode >>\n"
+        b"stream\n" + compressed + b"\nendstream\nendobj\n%%EOF\n"
+    )
+
+    parsed = extract_pdf_pages(pdf_bytes)
+    assert parsed["page_count"] >= 1
+    extracted = extract_fiscal_figures(parsed["pages"])
+    assert extracted["missing_required_fields"] == []
+    assert extracted["fields"]["oil_revenue"] == 687.0
+    assert extracted["fields"]["non_oil_revenue"] == 515.0
+    assert extracted["fields"]["total_revenue"] == 1202.0
+    assert extracted["fields"]["total_expenditure"] == 1392.0
+    assert extracted["fields"]["reported_fiscal_balance"] == -190.0
+
+    ingested = asyncio.run(
+        ingest_pdf_report(
+            None,
+            raw_bytes=pdf_bytes,
+            filename="sa_fy2027_budget_test.pdf",
+            country_iso3="SAU",
+            publisher="MOF_SA",
+            fiscal_year_label="FY2027",
+        )
+    )
+    assert len(ingested["sha256_hash"]) == 64
+    assert ingested["reconciliation"]["reconciliation_passed"] is True
+
+
+def test_arabic_budget_extraction_and_approval_gate():
+    import asyncio
+
+    from app.economics import approve_and_persist_observations, extract_fiscal_figures
+
+    arabic_pages = [
+        {
+            "page": 1,
+            "text": (
+                "بيان الميزانية العامة 2027\n"
+                "الإيرادات النفطية ٦٨٧\n"
+                "الإيرادات غير النفطية ٥١٥\n"
+                "إجمالي الإيرادات ١٢٠٢\n"
+                "إجمالي النفقات ١٣٩٢\n"
+                "عجز الميزانية ١٩٠\n"
+            ),
+        }
+    ]
+    extracted = extract_fiscal_figures(arabic_pages)
+    assert extracted["missing_required_fields"] == []
+    assert extracted["fields"]["reported_fiscal_balance"] == -190.0
+
+    blocked = asyncio.run(
+        approve_and_persist_observations(
+            None,
+            doc_id=None,
+            country_iso3="SAU",
+            title="Bad Table",
+            fiscal_year_label="FY2027",
+            oil_revenue=687.0,
+            non_oil_revenue=515.0,
+            total_revenue=1400.0,
+            total_expenditure=1392.0,
+            reported_fiscal_balance=-190.0,
+        )
+    )
+    assert blocked["approved"] is False
+
+    approved = asyncio.run(
+        approve_and_persist_observations(
+            None,
+            doc_id=None,
+            country_iso3="SAU",
+            title="FY2027 Budget",
+            fiscal_year_label="FY2027",
+            oil_revenue=687.0,
+            non_oil_revenue=515.0,
+            total_revenue=1202.0,
+            total_expenditure=1392.0,
+            reported_fiscal_balance=-190.0,
+        )
+    )
+    assert approved["approved"] is True
+    assert approved["unit_code"] == "SAR_BN"
+

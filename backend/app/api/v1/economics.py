@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import get_db
 from app.economics import (
+    approve_and_persist_observations,
     check_stationarity,
     compare_dossiers,
     hamilton_filter,
+    ingest_pdf_report,
+    list_stored_reports,
     reconcile_fiscal_table,
     run_var_irf,
     solve_dsa_fiscal,
@@ -123,6 +129,20 @@ class ReconcileReportRequest(BaseModel):
     tolerance_pct: float = Field(default=0.5, ge=0.01, le=5.0)
 
 
+class ApproveReportRequest(BaseModel):
+    doc_id: str | None = None
+    country_iso3: str = "SAU"
+    title: str
+    fiscal_year_label: str = "FY2027"
+    oil_revenue: float
+    non_oil_revenue: float
+    total_revenue: float
+    total_expenditure: float
+    reported_fiscal_balance: float
+    tolerance_pct: float = Field(default=0.5, ge=0.01, le=5.0)
+    source_page_map: dict[str, int] | None = None
+
+
 @router.get("/dossiers")
 async def get_country_dossiers(
     countries: str | None = Query(default=None, description="Comma-separated ISO3 codes e.g. SAU,NOR,SWE,EUR"),
@@ -197,3 +217,60 @@ async def econ_var_irf(payload: VarIrfRequest) -> dict:
 @router.post("/reports/reconcile")
 async def econ_reconcile_report(payload: ReconcileReportRequest) -> dict:
     return reconcile_fiscal_table(**payload.model_dump())
+
+
+@router.get("/reports")
+async def econ_list_reports(
+    country_iso3: str | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    reports = await list_stored_reports(db, country_iso3=country_iso3)
+    return {"count": len(reports), "reports": reports}
+
+
+@router.post("/reports/upload")
+async def econ_upload_report(
+    file: UploadFile = File(...),
+    country_iso3: str = Form(default="SAU"),
+    publisher: str = Form(default="MOF_SA"),
+    title_en: str | None = Form(default=None),
+    title_ar: str | None = Form(default=None),
+    fiscal_year_label: str = Form(default="FY2027"),
+    publication_date: str | None = Form(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    if len(raw_bytes) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="PDF file exceeds 25 MB limit.")
+
+    parsed_pub_date: date | None = None
+    if publication_date:
+        try:
+            parsed_pub_date = date.fromisoformat(publication_date)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid publication_date (use YYYY-MM-DD).") from exc
+
+    return await ingest_pdf_report(
+        db,
+        raw_bytes=raw_bytes,
+        filename=file.filename or "report.pdf",
+        country_iso3=country_iso3,
+        publisher=publisher,
+        title_en=title_en,
+        title_ar=title_ar,
+        fiscal_year_label=fiscal_year_label,
+        publication_date=parsed_pub_date,
+    )
+
+
+@router.post("/reports/approve")
+async def econ_approve_report(
+    payload: ApproveReportRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    result = await approve_and_persist_observations(db, **payload.model_dump())
+    if not result["approved"]:
+        raise HTTPException(status_code=422, detail=result)
+    return result

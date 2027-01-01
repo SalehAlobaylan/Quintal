@@ -3,10 +3,13 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  Database,
   FileCheck2,
+  FileUp,
   Flame,
   Globe2,
   Layers,
+  Loader2,
   Scale,
   ShieldCheck,
 } from "lucide-react";
@@ -311,13 +314,23 @@ export function EconomicsLabPanel() {
   const [ioShockBn, setIoShockBn] = useState(15);
   const [ioResult, setIoResult] = useState<any>(null);
 
-  // 6. Report Arithmetic Reconciliation State
+  // 6. Report-as-Asset PDF Upload & Arithmetic Reconciliation State
+  const [recCountry, setRecCountry] = useState<"SAU" | "NOR" | "SWE" | "EUR">("SAU");
+  const [recPublisher, setRecPublisher] = useState("MOF_SA");
+  const [recFiscalYear, setRecFiscalYear] = useState("FY2027");
+  const [recTitle, setRecTitle] = useState("FY2027 Budget Statement");
+  const [recDocId, setRecDocId] = useState<string | null>(null);
   const [recOil, setRecOil] = useState(687);
   const [recNonOil, setRecNonOil] = useState(515);
   const [recTotalRev, setRecTotalRev] = useState(1202);
   const [recTotalExp, setRecTotalExp] = useState(1392);
   const [recBal, setRecBal] = useState(-190);
   const [recResult, setRecResult] = useState<any>(null);
+  const [uploadInfo, setUploadInfo] = useState<any>(null);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [approvingReport, setApprovingReport] = useState(false);
+  const [approveStatus, setApproveStatus] = useState<string | null>(null);
+  const [storedReports, setStoredReports] = useState<any[]>([]);
 
   // Fetch Dossiers
   useEffect(() => {
@@ -615,6 +628,85 @@ export function EconomicsLabPanel() {
     };
   }, [ioCountry, ioSector, ioShockBn]);
 
+  const refreshStoredReports = () => {
+    fetch("/api/v1/economics/reports")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => setStoredReports(d.reports || []))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshStoredReports();
+  }, []);
+
+  const handlePdfUpload = async (file: File) => {
+    setUploadingPdf(true);
+    setApproveStatus(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("country_iso3", recCountry);
+      fd.append("publisher", recPublisher);
+      fd.append("fiscal_year_label", recFiscalYear);
+      fd.append("title_en", file.name.replace(/\.[^.]+$/, ""));
+      const res = await fetch("/api/v1/economics/reports/upload", { method: "POST", body: fd });
+      if (!res.ok) throw new Error("Upload failed");
+      const data = await res.json();
+      setUploadInfo(data);
+      setRecDocId(data.doc_id || null);
+      setRecTitle(data.title_en || file.name);
+      const ef = data.extracted_fields || {};
+      if (typeof ef.oil_revenue === "number") setRecOil(ef.oil_revenue);
+      if (typeof ef.non_oil_revenue === "number") setRecNonOil(ef.non_oil_revenue);
+      if (typeof ef.total_revenue === "number") setRecTotalRev(ef.total_revenue);
+      if (typeof ef.total_expenditure === "number") setRecTotalExp(ef.total_expenditure);
+      if (typeof ef.reported_fiscal_balance === "number") setRecBal(ef.reported_fiscal_balance);
+      refreshStoredReports();
+    } catch {
+      setApproveStatus(
+        isAr
+          ? "تعذّر رفع الملف إلى خادم FastAPI (تأكد من تشغيل الخادم المحلي :3501)."
+          : "Could not upload PDF to FastAPI (:3501)."
+      );
+    } finally {
+      setUploadingPdf(false);
+    }
+  };
+
+  const handleApproveReport = async () => {
+    setApprovingReport(true);
+    setApproveStatus(null);
+    try {
+      const res = await fetch("/api/v1/economics/reports/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          doc_id: recDocId,
+          country_iso3: recCountry,
+          title: recTitle,
+          fiscal_year_label: recFiscalYear,
+          oil_revenue: recOil,
+          non_oil_revenue: recNonOil,
+          total_revenue: recTotalRev,
+          total_expenditure: recTotalExp,
+          reported_fiscal_balance: recBal,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.detail?.error || "Approval failed");
+      setApproveStatus(
+        isAr
+          ? `تم اعتماد التقرير وحفظ ${data.persisted_observations} مشاهدات ثنائية الزمن في Postgres (v:${data.vintage_date}).`
+          : `Approved & persisted ${data.persisted_observations} bitemporal observations to Postgres (v:${data.vintage_date}).`
+      );
+      refreshStoredReports();
+    } catch (e: any) {
+      setApproveStatus(e?.message || (isAr ? "فشل الاعتماد في Postgres." : "Approval failed."));
+    } finally {
+      setApprovingReport(false);
+    }
+  };
+
   // Run Report Reconciliation Gate
   useEffect(() => {
     let active = true;
@@ -622,9 +714,9 @@ export function EconomicsLabPanel() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        country_iso3: "SAU",
-        title: "FY2027 Budget Statement",
-        fiscal_year_label: "FY2027",
+        country_iso3: recCountry,
+        title: recTitle,
+        fiscal_year_label: recFiscalYear,
         oil_revenue: recOil,
         non_oil_revenue: recNonOil,
         total_revenue: recTotalRev,
@@ -668,7 +760,7 @@ export function EconomicsLabPanel() {
     return () => {
       active = false;
     };
-  }, [recOil, recNonOil, recTotalRev, recTotalExp, recBal]);
+  }, [recCountry, recTitle, recFiscalYear, recOil, recNonOil, recTotalRev, recTotalExp, recBal]);
 
   const switchOilPreset = (c: "SAU" | "NOR") => {
     setOilCountry(c);
@@ -1445,89 +1537,230 @@ export function EconomicsLabPanel() {
         </div>
       )}
 
-      {/* TAB 6: PDF REPORT ARITHMETIC RECONCILIATION GATE */}
+      {/* TAB 6: PDF REPORT-AS-ASSET UPLOAD, EXTRACTION & RECONCILIATION GATE */}
       {tab === "reconcile" && recResult && (
-        <div className="grid gap-5 lg:grid-cols-12">
-          <div className="space-y-3 rounded-2xl border border-q-slate bg-q-canvas/70 p-4 text-xs lg:col-span-6">
-            <div className="font-bold text-q-obsidian">
-              {isAr
-                ? "اختبر بوابة التحقق الحسابي لأرقام تقارير الميزانية المستخرجة (PDF → أصل)"
-                : "Test the Arithmetic Reconciliation Gate for Extracted Budget Tables"}
+        <div className="space-y-4">
+          {/* Real PDF Upload Bar */}
+          <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-dashed border-q-azure/50 bg-q-subtle/40 p-4 text-xs">
+            <div className="flex flex-wrap items-end gap-2.5">
+              <div>
+                <label className="mb-1 block text-[10.5px] font-semibold text-q-inkSecondary">
+                  {isAr ? "الدولة" : "Country"}
+                </label>
+                <select
+                  value={recCountry}
+                  onChange={(e) => {
+                    const c = e.target.value as "SAU" | "NOR" | "SWE" | "EUR";
+                    setRecCountry(c);
+                    setRecPublisher(
+                      c === "SAU" ? "MOF_SA" : c === "NOR" ? "NO_FIN" : c === "SWE" ? "RIKSBANK" : "ECB"
+                    );
+                  }}
+                  className="q-input py-1.5 font-mono text-xs"
+                >
+                  <option value="SAU">SAU</option>
+                  <option value="NOR">NOR</option>
+                  <option value="SWE">SWE</option>
+                  <option value="EUR">EUR</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[10.5px] font-semibold text-q-inkSecondary">
+                  {isAr ? "الجهة المصدرة" : "Publisher"}
+                </label>
+                <input
+                  dir="ltr"
+                  type="text"
+                  value={recPublisher}
+                  onChange={(e) => setRecPublisher(e.target.value)}
+                  className="q-input w-28 py-1.5 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[10.5px] font-semibold text-q-inkSecondary">
+                  {isAr ? "السنة المالية" : "Fiscal Year"}
+                </label>
+                <input
+                  dir="ltr"
+                  type="text"
+                  value={recFiscalYear}
+                  onChange={(e) => setRecFiscalYear(e.target.value)}
+                  className="q-input w-24 py-1.5 font-mono text-xs"
+                />
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { lbl: isAr ? "الإيرادات النفطية" : "Oil Revenue", val: recOil, set: setRecOil },
-                { lbl: isAr ? "الإيرادات غير النفطية" : "Non-Oil Revenue", val: recNonOil, set: setRecNonOil },
-                { lbl: isAr ? "إجمالي الإيرادات (المُبلَّغ)" : "Reported Total Rev", val: recTotalRev, set: setRecTotalRev },
-                { lbl: isAr ? "إجمالي النفقات" : "Total Expenditure", val: recTotalExp, set: setRecTotalExp },
-                { lbl: isAr ? "الرصيد المالي (المُبلَّغ)" : "Reported Balance", val: recBal, set: setRecBal },
-              ].map((f) => (
-                <div key={f.lbl}>
-                  <label className="mb-1 block text-[11px] text-q-inkSecondary">{f.lbl}</label>
-                  <input
-                    dir="ltr"
-                    type="number"
-                    value={f.val}
-                    onChange={(e) => f.set(Number(e.target.value))}
-                    className="q-input w-full font-mono text-xs"
-                  />
-                </div>
-              ))}
-            </div>
+
+            <label className="q-btn-primary inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-xs">
+              {uploadingPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileUp className="h-3.5 w-3.5" />}
+              <span>
+                {uploadingPdf
+                  ? isAr
+                    ? "جاري الاستخراج والتدقيق..."
+                    : "Extracting PDF..."
+                  : isAr
+                    ? "رفع تقرير PDF رسمي (ميزانية / صندوق النقد)"
+                    : "Upload Official PDF Report"}
+              </span>
+              <input
+                type="file"
+                accept=".pdf,.txt,.csv"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handlePdfUpload(f);
+                  e.target.value = "";
+                }}
+              />
+            </label>
           </div>
 
-          <div className="space-y-3 lg:col-span-6">
-            <div
-              className={`flex items-center justify-between rounded-2xl border p-4 text-xs font-bold ${
-                recResult.reconciliation_passed
-                  ? "border-q-positive/30 bg-q-positiveBg text-q-positive"
-                  : "border-q-negative/30 bg-q-negativeBg text-q-negative"
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
-                {recResult.reconciliation_passed ? (
-                  <CheckCircle2 className="h-4 w-4" />
-                ) : (
-                  <AlertTriangle className="h-4 w-4" />
-                )}
-                {recResult.reconciliation_passed
-                  ? isAr
-                    ? "تم التحقق الحسابي — جاهز للاعتماد كأصل في المحاكي"
-                    : "Reconciliation Passed — Ready for Simulation"
-                  : isAr
-                    ? "تعارض حسابي > 0.5% — ممنوع إدخال الرقم قبل المراجعة"
-                    : "Discrepancy > 0.5% — Blocked Pending Human Review"}
+          {uploadInfo && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-q-powder bg-q-surface px-3.5 py-2.5 text-[11px]">
+              <span className="font-semibold text-q-obsidian">
+                {uploadInfo.title_en} · {uploadInfo.page_count} {isAr ? "صفحة" : "pages"}
               </span>
-              <span dir="ltr" className="font-mono text-[10px]">
-                #{recResult.sha256_hash}
+              <span dir="ltr" className="font-mono text-[10.5px] text-q-azureDeep">
+                SHA-256: #{String(uploadInfo.sha256_hash).slice(0, 12)} · {uploadInfo.extractor}
+                {uploadInfo.persisted_in_db ? " · Postgres ✓" : ""}
               </span>
             </div>
+          )}
 
-            {recResult.checks.map((c: any) => (
+          <div className="grid gap-5 lg:grid-cols-12">
+            <div className="space-y-3 rounded-2xl border border-q-slate bg-q-canvas/70 p-4 text-xs lg:col-span-6">
+              <div className="font-bold text-q-obsidian">
+                {isAr
+                  ? "مراجعة الأرقام المستخرجة قبل الاعتماد (Human-in-the-Loop)"
+                  : "Review Extracted Budget Figures Before Approval"}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { lbl: isAr ? "الإيرادات النفطية" : "Oil Revenue", val: recOil, set: setRecOil },
+                  { lbl: isAr ? "الإيرادات غير النفطية" : "Non-Oil Revenue", val: recNonOil, set: setRecNonOil },
+                  { lbl: isAr ? "إجمالي الإيرادات (المُبلَّغ)" : "Reported Total Rev", val: recTotalRev, set: setRecTotalRev },
+                  { lbl: isAr ? "إجمالي النفقات" : "Total Expenditure", val: recTotalExp, set: setRecTotalExp },
+                  { lbl: isAr ? "الرصيد المالي (المُبلَّغ)" : "Reported Balance", val: recBal, set: setRecBal },
+                ].map((f) => (
+                  <div key={f.lbl}>
+                    <label className="mb-1 block text-[11px] text-q-inkSecondary">{f.lbl}</label>
+                    <input
+                      dir="ltr"
+                      type="number"
+                      value={f.val}
+                      onChange={(e) => f.set(Number(e.target.value))}
+                      className="q-input w-full font-mono text-xs"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-3 lg:col-span-6">
               <div
-                key={c.identity}
-                className="flex items-center justify-between rounded-xl border border-q-slate bg-q-surface p-3 text-xs"
+                className={`flex items-center justify-between rounded-2xl border p-4 text-xs font-bold ${
+                  recResult.reconciliation_passed
+                    ? "border-q-positive/30 bg-q-positiveBg text-q-positive"
+                    : "border-q-negative/30 bg-q-negativeBg text-q-negative"
+                }`}
               >
-                <div>
-                  <div dir="ltr" className="font-mono text-[11px] font-semibold text-q-obsidian">
-                    {c.identity}
-                  </div>
-                  <div dir="ltr" className="mt-0.5 font-mono text-[10.5px] text-q-inkMuted">
-                    Implied: {c.implied} vs Reported: {c.reported} (Δ {c.diff_pct}%)
-                  </div>
-                </div>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
-                    c.passed
-                      ? "bg-q-positiveBg text-q-positive"
-                      : "bg-q-negativeBg text-q-negative"
-                  }`}
-                >
-                  {c.passed ? "PASS" : "FAIL"}
+                <span className="inline-flex items-center gap-2">
+                  {recResult.reconciliation_passed ? (
+                    <CheckCircle2 className="h-4 w-4" />
+                  ) : (
+                    <AlertTriangle className="h-4 w-4" />
+                  )}
+                  {recResult.reconciliation_passed
+                    ? isAr
+                      ? "تم التحقق الحسابي — جاهز للاعتماد كأصل في المحاكي"
+                      : "Reconciliation Passed — Ready to Persist"
+                    : isAr
+                      ? "تعارض حسابي > 0.5% — ممنوع إدخال الرقم قبل المراجعة"
+                      : "Discrepancy > 0.5% — Blocked Pending Human Review"}
+                </span>
+                <span dir="ltr" className="font-mono text-[10px]">
+                  #{recResult.sha256_hash}
                 </span>
               </div>
-            ))}
+
+              {recResult.checks.map((c: any) => (
+                <div
+                  key={c.identity}
+                  className="flex items-center justify-between rounded-xl border border-q-slate bg-q-surface p-3 text-xs"
+                >
+                  <div>
+                    <div dir="ltr" className="font-mono text-[11px] font-semibold text-q-obsidian">
+                      {c.identity}
+                    </div>
+                    <div dir="ltr" className="mt-0.5 font-mono text-[10.5px] text-q-inkMuted">
+                      Implied: {c.implied} vs Reported: {c.reported} (Δ {c.diff_pct}%)
+                    </div>
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
+                      c.passed
+                        ? "bg-q-positiveBg text-q-positive"
+                        : "bg-q-negativeBg text-q-negative"
+                    }`}
+                  >
+                    {c.passed ? "PASS" : "FAIL"}
+                  </span>
+                </div>
+              ))}
+
+              <button
+                type="button"
+                disabled={!recResult.reconciliation_passed || approvingReport}
+                onClick={handleApproveReport}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-q-obsidian py-2.5 text-xs font-semibold text-q-surface transition hover:bg-q-azureDeep disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {approvingReport ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Database className="h-3.5 w-3.5" />}
+                <span>
+                  {isAr
+                    ? "اعتماد وحفظ كأصل ومشاهدات ثنائية الزمن في Postgres"
+                    : "Approve & Persist Bitemporal Asset to Postgres"}
+                </span>
+              </button>
+
+              {approveStatus && (
+                <p className="rounded-xl border border-q-slate bg-q-canvas px-3 py-2 text-[11px] text-q-obsidian">
+                  {approveStatus}
+                </p>
+              )}
+            </div>
           </div>
+
+          {storedReports.length > 0 && (
+            <div className="rounded-2xl border border-q-slate bg-q-surface p-4 text-xs">
+              <div className="mb-2.5 font-bold text-q-obsidian">
+                {isAr
+                  ? `التقارير الرسمية المحفوظة كأصول في Postgres (${storedReports.length})`
+                  : `Stored Official Report Assets in Postgres (${storedReports.length})`}
+              </div>
+              <div className="divide-y divide-q-subtle">
+                {storedReports.slice(0, 6).map((r) => (
+                  <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <div>
+                      <span className="font-mono text-[10px] font-bold text-q-azure">{r.country_iso3}</span>{" "}
+                      <span className="font-semibold text-q-obsidian">{r.title_en}</span>{" "}
+                      <span className="text-[11px] text-q-inkMuted">({r.fiscal_year_label})</span>
+                    </div>
+                    <div className="flex items-center gap-2 font-mono text-[10px]">
+                      <span dir="ltr" className="text-q-inkMuted">#{String(r.sha256_hash).slice(0, 10)}</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-bold ${
+                          r.human_verified
+                            ? "bg-q-positiveBg text-q-positive"
+                            : "bg-q-subtle text-q-azureDeep"
+                        }`}
+                      >
+                        {r.human_verified ? "VERIFIED" : "EXTRACTED"}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
