@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "system-visual-handbook": {
+      "commit": "fcd8a51bbc2bf59a26ec235dc31817c43aa1f7b9",
+      "computedHash": "32291386aaa760b328df9ca0a4f6b4dccee983c3621e680dec17082271dc7113",
+      "skillPath": "skills/system-visual-handbook/SKILL.md",
+      "source": "SalehAlobaylan/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
