@@ -1,4 +1,11 @@
-# Quintal (قنطار)
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/quintal-lockup-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/quintal-lockup-light.svg" />
+    <img alt="QUINTAL | قنطار" src="docs/assets/quintal-lockup-light.svg" width="420" />
+  </picture>
+</div>
+
 **FinTech, Financial Markets & Economics Research Workbench** · *قنطار المالية للأبحاث*
 
 > **Quintal** (*قنطار*) is a local-first, reproducible quantitative finance, macroeconomics, and Saudi Vision 2030 policy-intelligence workbench. It combines Saudi Stock Market (**Tadawul / TASI**) backtesting, **6 structural macroeconomic simulators**, a **30-PDF / 1,773-page Vision 2030 vectorized document intelligence engine**, and native **Model Context Protocol (MCP)** support — fully bilingual in **Arabic (RTL)** and **English (LTR)**.
