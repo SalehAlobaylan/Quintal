@@ -67,8 +67,12 @@ export function OrbitalClusterMap({
         )}
       </div>
 
-      <div className="relative w-full overflow-hidden rounded-inner bg-gradient-to-b from-q-surface to-q-canvas/70">
+      <div
+        dir="ltr"
+        className="relative w-full overflow-hidden rounded-inner bg-gradient-to-b from-q-surface to-q-canvas/70"
+      >
         <svg
+          style={{ direction: "ltr" }}
           viewBox="0 0 920 336"
           className="h-auto w-full select-none"
           role="img"

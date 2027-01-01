@@ -187,25 +187,25 @@ Used for TASI sector liquidity hubs, portfolio weight distribution, and paramete
 
 ---
 
-## 8. Workbench Page Mapping (All 8 Modules)
+## 8. Non-Traditional 3-Mode Hybrid Architecture (v2.0 — Locked)
 
-| Page (`frontend/src/pages/`) | Primary Visual Layout | Deep Obsidian Focal Anchor |
+To eliminate traditional 8-tab CRUD fragmentation and cold-start anxiety, Quintal v2.0 consolidates all research capabilities into **3 mental modes** + **2 global chrome surfaces** + a built-in **Read-Only TASI Demo Snapshot**:
+
+| Surface (`frontend/src/`) | Mental Model & Capabilities | Replaces Legacy Tabs |
 |---|---|---|
-| **`DataHub.tsx`** | Orbital TASI & Dataset Coverage Map + Frosted Mist Market/CSV Ingestion & Snapshot Registry (with SHA-256 hash pills) | Live Feed & Active Snapshot Integrity Card (`Rows`, `Date Range`, `SHA-256`) |
-| **`StrategyLab.tsx`** | Recessed Obsidian DSL/Python Editor + Inline Parameter Controls + Live Candlestick & Signal Preview | Strategy Run Summary & Execution CTA Card (`Sharpe`, `CAGR`, `Max DD`, `Run Backtest`) |
-| **`ExperimentsLab.tsx`** | Fluid Equity Curve vs. TASI Benchmark Divergence Chart + Trade Ledger & Run History Table | Selected Experiment Alpha & Risk Readout Card |
-| **`RobustnessLab.tsx`** | Walk-Forward Windows, Monte Carlo Fan Chart (layered Powder Sky bands), and Parameter Sensitivity Grid | Robustness Pass/Fail Verdict & Out-of-Sample Decay Card |
-| **`EconomicsLab.tsx`** | Saudi Macro (SAMA, Non-Oil GDP, CPI, Brent) vs. TASI Dual-Series Chart + Indicator Comparison Cards | Macro Regime Synthesis & Correlation Summary Card |
-| **`CompareLab.tsx`** | Multi-Strategy Overlay Equity Chart + Orbital Portfolio Weight Comparison + Side-by-Side Metric Table | Winning Strategy / Risk-Adjusted Leader Card |
-| **`McpHub.tsx`** | `quintal-mcp` 11-Tool & `research://*` Resource Catalog + BYO-MCP Registry + 4-Format Exporter Cards | Live MCP Runtime Status & Endpoint Connection Card (`:3501`) |
-| **`LearningTrack.tsx`** | Calm Editorial Curriculum Cards for the 8 Canonical Strategies + Interactive Concept Diagrams | Active Track Progress & Launch-in-Lab Card |
+| **`pages/ResearchStudio.tsx`** | **Reactive Split-Stage Studio** (Hex/Marimo + OpenBB): Start pane holds Hypothesis, Obsidian DSL/Python code bay, live reactive parameter sliders with **Stale · Re-run** badge, and expandable **Canonical Quant Templates** (`01–08`). End pane holds the Deep Obsidian Strategy Alpha hero strip + fixed **In-Place Lenses** (`Equity & Candles`, `Trades`, `Robustness`, `Macro Regimes`). | `StrategyLab`, `ExperimentsLab`, `RobustnessLab`, `LearningTrack` |
+| **`pages/UniverseMacro.tsx`** | **Unified Market & Macro Input Layer**: Orbital Cluster Map (`dir="ltr"` SVG isolated for Arabic RTL safety) + Obsidian Active Asset card (`Open in Research Studio`) + TASI Watchlist + SAMA/CPI/Brent Macroeconomic series. Permanent sync/CSV forms are removed from the main viewport. | `DataHub`, `EconomicsLab` |
+| **`pages/CompareBriefs.tsx`** | **Synthesis & Research Briefs**: Fed by the persistent floating **Compare Tray**, offering multi-run normalized equity overlays, quantitative matrix with `BEST SHARPE` badge, and 1-click **4-format Research Brief export** (PDF / Markdown / LaTeX / CSV). | `CompareLab`, Report Export |
+| **`components/shell/McpCopilotDrawer.tsx`** | **Contextual Slide-Over MCP Copilot (`⌘J` / `MCP · PG OK`)**: Auto-attaches active ticker, SHA-256 snapshot, and mode as context chips; runs `quintal-mcp` tools inline and houses BYO-MCP connections in a secondary sub-tab. | `McpHub` |
+| **`components/shell/DataIngestDrawer.tsx`** | **On-Demand Data Sync & CSV Ingest Drawer**: Houses 1-click TASI bootstrap, `yfinance` historical sync, and custom researcher CSV upload without cluttering the research canvas. | Permanent DataHub Forms |
+| **`data/demoSnapshot.ts`** | **Cold-Start TASI Demo Snapshot**: Automatically renders a live, interactive TASI dataset + sample backtests when PostgreSQL has `0` rows, paired with a non-intrusive banner to sync live Postgres data. | Empty `0 bars` screens |
 
 ---
 
-## 9. Hard Prohibitions (Never Do This)
+## 9. Hard Prohibitions & BiDi Rules (Never Violate)
 
 - **No Stark `#FFFFFF` Full-Page Backgrounds:** Always ground the app in Ice Mist Blue (`#EAF4FF`) and Frosted Mist (`#F4F9FF`).
-- **No Rainbow Dashboards:** Never color-code cards in orange + purple + yellow + pink + green simultaneously. Stay strictly inside the Ice Mist / Powder Sky / Electric Azure / Obsidian family (with muted semantic green/red reserved exclusively for numeric deltas and pass/fail gates).
-- **No Legacy Carryover:** Do not reuse any color, gradient, shadow, sidebar, or card markup from `archive/lovable-v1` or the pre-redesign frontend.
-- **No Cluttered Trading Casino Chrome:** No flashing tickers, neon glow shadows, excessive borders, or cramped 10px tables.
-- **No Desktop Right-Side Slide-Over Drawers:** Keep workflows inline and spatial.
+- **No Rainbow Dashboards:** Stay strictly inside the Ice Mist / Powder Sky / Electric Azure / Obsidian family (muted semantic green/red exclusively for numeric deltas and pass/fail gates).
+- **No 8-Tab CRUD Fragmentation:** Keep top-level navigation strictly to the 3 researcher modes + persistent Context Pill + `⌘K` Command Palette + contextual drawers for secondary ops (`MCP` & `Data Ingest`).
+- **Strict `<bdi dir="ltr">` BiDi Isolation:** Wrap every ticker (`2222.SR`, `^TASI.SR`), SHA-256 hash, negative percentage (`-8.64%`), code editor, and SVG cluster map in `dir="ltr"` / `<bdi>` so Arabic RTL never reverses tickers (`SR.2222`) or flips SVG `textAnchor` labels into nodes.
+- **No Legacy Carryover:** Do not reuse any color, gradient, shadow, sidebar, or card markup from `archive/lovable-v1`.
