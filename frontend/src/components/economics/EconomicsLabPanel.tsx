@@ -32,6 +32,11 @@ import {
 } from "recharts";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { DsaLiquidityLab, SolowGrowthLab } from "./DsaSolowStudio";
+import {
+  SovereignDossierGrid,
+  type DossierRow,
+  type UnitMode,
+} from "./SovereignDossierGrid";
 
 type EconLabTab =
   | "dossiers"
@@ -42,44 +47,6 @@ type EconLabTab =
   | "oil_dsa"
   | "leontief"
   | "reconcile";
-type UnitMode = "pct_gdp" | "per_capita_usd" | "nominal_usd" | "ppp_usd";
-
-interface DossierRow {
-  iso3: string;
-  name_en: string;
-  name_ar: string;
-  currency: string;
-  exchange_regime: string;
-  exchange_regime_label_ar: string;
-  exchange_regime_label_en: string;
-  gdp_scope_note_ar: string;
-  gdp_scope_note_en: string;
-  swf_name: string;
-  swf_mandate_ar: string;
-  swf_mandate_en: string;
-  vintage_date: string;
-  obs_status: string;
-  headline_gdp_value: number;
-  gdp_unit_label: string;
-  real_gdp_growth_pct: number;
-  non_oil_gdp_growth_pct: number;
-  inflation_cpi_pct: number;
-  policy_rate_pct: number;
-  real_policy_rate_pct: number;
-  fiscal_balance_pct_gdp: number;
-  debt_pct_gdp: number;
-  current_account_pct_gdp: number;
-  swf_to_gdp_pct: number;
-  official_reports: {
-    doc_key: string;
-    publisher: string;
-    title_en: string;
-    title_ar: string;
-    publication_date: string;
-    fiscal_year_label: string;
-    sha256_hash: string;
-  }[];
-}
 
 // Local mathematical mirror so all 6 labs remain 100% live even when FastAPI is offline
 function localDossiers(unitMode: UnitMode): DossierRow[] {
@@ -788,16 +755,25 @@ export function EconomicsLabPanel() {
     }
   };
 
-  const tabs: { id: EconLabTab; icon: typeof Globe2; ar: string; en: string }[] = [
-    { id: "dossiers", icon: Globe2, ar: "ملفات الدول والتقارير", en: "Country Dossiers" },
-    { id: "dsa", icon: Activity, ar: "الدين والسيولة (DSA)", en: "Debt & Liquidity (DSA)" },
-    { id: "solow", icon: TrendingUp, ar: "النمو والقاعدة الذهبية (Solow)", en: "Solow Golden Rule" },
-    { id: "mundell", icon: Scale, ar: "ربط العملة مقابل التعويم", en: "Mundell-Fleming" },
-    { id: "nk", icon: ShieldCheck, ar: "تايلور واستقرار التضخم", en: "NK 3-Eq & Taylor" },
-    { id: "oil_dsa", icon: Flame, ar: "النفط والتعادل المالي", en: "Oil & SWF Rule" },
-    { id: "leontief", icon: Layers, ar: "انتقال صدمات القطاعات", en: "Leontief IO" },
-    { id: "reconcile", icon: FileCheck2, ar: "بوابة تدقيق التقارير", en: "Report Gate" },
+  const sovereignTabs: { id: EconLabTab; icon: typeof Globe2; ar: string; en: string }[] = [
+    { id: "dossiers", icon: Globe2, ar: "ملفات الدول", en: "Dossiers" },
+    { id: "dsa", icon: Activity, ar: "الدين DSA", en: "Debt DSA" },
+    { id: "oil_dsa", icon: Flame, ar: "النفط والسيادي", en: "Oil & SWF" },
   ];
+
+  const monetaryTabs: { id: EconLabTab; icon: typeof Globe2; ar: string; en: string }[] = [
+    { id: "solow", icon: TrendingUp, ar: "نمو Solow", en: "Solow" },
+    { id: "mundell", icon: Scale, ar: "الصرف FX", en: "FX Peg/Float" },
+    { id: "nk", icon: ShieldCheck, ar: "تايلور NK", en: "Taylor NK" },
+    { id: "leontief", icon: Layers, ar: "القطاعات IO", en: "Leontief IO" },
+  ];
+
+  const handleJumpFromDossier = (target: "dsa" | "oil_dsa", iso3: string) => {
+    if (target === "oil_dsa" && (iso3 === "SAU" || iso3 === "NOR")) {
+      switchOilPreset(iso3);
+    }
+    setTab(target);
+  };
 
   return (
     <div className="q-card space-y-5 p-5 sm:p-6">
@@ -832,27 +808,79 @@ export function EconomicsLabPanel() {
         </span>
       </div>
 
-      {/* 6 Economic Engine Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-q-slate pb-3">
-        {tabs.map((t) => {
-          const Icon = t.icon;
-          const active = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                active
-                  ? "bg-q-obsidian text-q-surface shadow-sm"
-                  : "border border-q-slate bg-q-canvas/70 text-q-inkSecondary hover:border-q-azure hover:text-q-obsidian"
-              }`}
-            >
-              <Icon className={`h-3.5 w-3.5 ${active ? "text-q-powder" : "text-q-azure"}`} />
-              <span>{isAr ? t.ar : t.en}</span>
-            </button>
-          );
-        })}
+      {/* Single-Row Grouped Macro Lab Command Rail (Zero Orphan Wrapping) */}
+      <div
+        role="tablist"
+        aria-label={isAr ? "محركات معمل الاقتصاد الكلي" : "Macro lab simulators"}
+        className="flex items-center justify-between gap-2 overflow-x-auto border-b border-q-slate pb-3"
+      >
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Cluster 1: Sovereign & Fiscal */}
+          <div className="inline-flex items-center gap-0.5 rounded-full border border-q-slate bg-q-canvas/85 p-1">
+            {sovereignTabs.map((t) => {
+              const Icon = t.icon;
+              const active = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(t.id)}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? "bg-q-obsidian text-q-surface shadow-sm"
+                      : "text-q-inkSecondary hover:bg-q-surface hover:text-q-obsidian"
+                  }`}
+                >
+                  <Icon className={`h-3.5 w-3.5 ${active ? "text-q-powder" : "text-q-azure"}`} />
+                  <span>{isAr ? t.ar : t.en}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Cluster 2: Monetary, Growth & Structural */}
+          <div className="inline-flex items-center gap-0.5 rounded-full border border-q-slate bg-q-canvas/85 p-1">
+            {monetaryTabs.map((t) => {
+              const Icon = t.icon;
+              const active = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(t.id)}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? "bg-q-obsidian text-q-surface shadow-sm"
+                      : "text-q-inkSecondary hover:bg-q-surface hover:text-q-obsidian"
+                  }`}
+                >
+                  <Icon className={`h-3.5 w-3.5 ${active ? "text-q-powder" : "text-q-azure"}`} />
+                  <span>{isAr ? t.ar : t.en}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Dedicated Trailing Utility Action: Report Reconciliation Gate */}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "reconcile"}
+          onClick={() => setTab("reconcile")}
+          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+            tab === "reconcile"
+              ? "border-q-azure bg-q-azure text-white shadow-sm"
+              : "border-dashed border-q-azure/45 bg-q-subtle/50 text-q-azureDeep hover:border-q-azure hover:bg-q-subtle"
+          }`}
+        >
+          <FileCheck2 className={`h-3.5 w-3.5 ${tab === "reconcile" ? "text-white" : "text-q-azure"}`} />
+          <span>{isAr ? "تدقيق التقارير" : "Report Gate"}</span>
+        </button>
       </div>
 
       {/* TAB: PUBLIC DEBT & LIQUIDITY (DSA FAN CHART) */}
@@ -863,123 +891,13 @@ export function EconomicsLabPanel() {
 
       {/* TAB 1: COUNTRY DOSSIERS & OFFICIAL REPORTS */}
       {tab === "dossiers" && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-q-inkSecondary">
-              {isAr
-                ? "مقارنة معيارية موحّدة الوحدات بين السعودية والنرويج والسويد ومنطقة اليورو مع بصمة SHA-256 للتقارير الرسمية."
-                : "Unit-normalized cross-country dossiers with explicit exchange regimes, GDP scope, and SHA-256 official reports."}
-            </p>
-            <div className="flex flex-wrap gap-1 rounded-full border border-q-slate bg-q-canvas p-0.5 text-[11px]">
-              {(
-                [
-                  ["pct_gdp", isAr ? "% من الناتج" : "% of GDP"],
-                  ["per_capita_usd", isAr ? "نصيب الفرد PPP" : "PPP / Capita"],
-                  ["ppp_usd", "PPP $Bn"],
-                  ["nominal_usd", isAr ? "اسمي $Bn" : "Nominal $Bn"],
-                ] as const
-              ).map(([mode, lbl]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setUnitMode(mode)}
-                  className={`rounded-full px-2.5 py-1 font-medium transition ${
-                    unitMode === mode ? "bg-q-obsidian text-q-surface" : "text-q-inkSecondary"
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {dossiers.map((d) => (
-              <div
-                key={d.iso3}
-                className="flex flex-col justify-between rounded-2xl border border-q-slate bg-q-canvas/60 p-4"
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="font-mono text-[10px] font-bold text-q-azure">{d.iso3}</span>
-                      <h3 className="text-sm font-bold text-q-obsidian">
-                        {isAr ? d.name_ar : d.name_en}
-                      </h3>
-                    </div>
-                    <span className="rounded-full bg-q-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-q-inkSecondary">
-                      {d.currency}
-                    </span>
-                  </div>
-
-                  <div className="rounded-xl bg-q-surface p-2.5 text-[11px]">
-                    <div className="text-q-inkMuted">{d.gdp_unit_label}</div>
-                    <div dir="ltr" className="mt-0.5 font-mono text-base font-bold text-q-obsidian">
-                      {d.headline_gdp_value.toLocaleString()}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-[11px]">
-                    <div className="rounded-lg bg-q-surface/80 p-2">
-                      <div className="text-q-inkMuted">{isAr ? "نمو حقيقي" : "Real GDP"}</div>
-                      <div dir="ltr" className="font-mono font-bold text-q-positive">
-                        +{d.real_gdp_growth_pct}%
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-q-surface/80 p-2">
-                      <div className="text-q-inkMuted">{isAr ? "الفائدة الحقيقية" : "Real Rate"}</div>
-                      <div dir="ltr" className="font-mono font-bold text-q-azureDeep">
-                        {d.real_policy_rate_pct >= 0 ? "+" : ""}
-                        {d.real_policy_rate_pct}%
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-q-surface/80 p-2">
-                      <div className="text-q-inkMuted">{isAr ? "الرصيد المالي" : "Fiscal Bal."}</div>
-                      <div
-                        dir="ltr"
-                        className={`font-mono font-bold ${
-                          d.fiscal_balance_pct_gdp >= 0 ? "text-q-positive" : "text-q-negative"
-                        }`}
-                      >
-                        {d.fiscal_balance_pct_gdp > 0 ? "+" : ""}
-                        {d.fiscal_balance_pct_gdp}%
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-q-surface/80 p-2">
-                      <div className="text-q-inkMuted">{isAr ? "الدين / الناتج" : "Debt / GDP"}</div>
-                      <div dir="ltr" className="font-mono font-bold text-q-obsidian">
-                        {d.debt_pct_gdp}%
-                      </div>
-                    </div>
-                  </div>
-
-                  <p className="text-[11px] leading-snug text-q-inkSecondary">
-                    <strong className="text-q-obsidian">
-                      {isAr ? "نظام الصرف: " : "FX Regime: "}
-                    </strong>
-                    {isAr ? d.exchange_regime_label_ar : d.exchange_regime_label_en}
-                  </p>
-                  <p className="text-[11px] leading-snug text-q-inkSecondary">
-                    <strong className="text-q-obsidian">{d.swf_name}: </strong>
-                    {isAr ? d.swf_mandate_ar : d.swf_mandate_en}
-                  </p>
-                </div>
-
-                {d.official_reports[0] && (
-                  <div className="mt-3 border-t border-q-slate/80 pt-2.5 text-[10.5px]">
-                    <div className="font-semibold text-q-obsidian">
-                      {isAr ? d.official_reports[0].title_ar : d.official_reports[0].title_en}
-                    </div>
-                    <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-q-inkMuted">
-                      <span dir="ltr">#{d.official_reports[0].sha256_hash.slice(0, 8)}</span>
-                      <span dir="ltr">v:{d.vintage_date}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
+        <SovereignDossierGrid
+          dossiers={dossiers}
+          unitMode={unitMode}
+          onUnitModeChange={setUnitMode}
+          isAr={isAr}
+          onJumpToLab={handleJumpFromDossier}
+        />
       )}
 
       {/* TAB 2: MUNDELL-FLEMING (PEG VS FLOAT) */}
