@@ -1,0 +1,211 @@
+# QUINTAL (قنطار) — Visual Identity & Design System (`DESIGN.md`)
+
+> **Status:** Locked v1.0 (2027-01-01)  
+> **Scope:** Authoritative visual, brand, and UI governance for the Quintal (`قنطار`) Financial Markets & Economics Research Workbench (`frontend/`).  
+> **Rule:** Every frontend component, chart, page, and exported visual asset MUST strictly conform to this document. Zero inspiration or CSS tokens may be carried over from the archived legacy frontend.
+
+---
+
+## 1. Design Philosophy: The Scientific Research Lab
+
+Quintal (`قنطار`) is a local-first, bilingual (Arabic RTL / English LTR) **Financial Markets & Economics Research Workbench** built for Saudi Tadawul (TASI) and global macro analysis. In classical trade, a *qintar* is a calibrated standard of massive, verified weight.
+
+Rather than imitating noisy retail trading terminals (dark neon casinos) or sterile enterprise SaaS (stark white boxes), Quintal adopts the visual language of a **modern quantitative & scientific research institute**:
+
+- **Luminous Atmosphere, Never Stark White:** The primary workspace breathes on a calm, color-bathed **Ice Mist Blue (`#EAF4FF`)** canvas.
+- **One Cohesive Color Family, Zero Rainbow:** The entire UI is unified by layered ice-blue, powder-sky, cool-slate, and electric-azure tones anchored by **Deep Obsidian Ink (`#0B0F14`)**.
+- **High-Gravity Focal Anchors:** Every page uses **1–2 Deep Obsidian (`#0B0F14`) focal modules** (such as the primary Strategy Alpha hero readout or the `⌘K` command pill) to create immediate visual hierarchy without turning the app into a gloomy dark terminal.
+- **Scientific Data Grammar:** Capital density, TASI sector weights, macro propagation, and portfolio allocations are expressed with **concentric orbital geometry**, fluid curves, and crisp tabular precision.
+
+### Approved Visual North Stars
+- **Brand System & Data Grammar:** `docs/design/quintal-brand-system.jpg`
+- **Full-Screen Workbench Reference:** `docs/design/quintal-workbench-ui.jpg`
+
+---
+
+## 2. Brand Identity & The Orbital `Q` Mark
+
+### 2.1 Logomark — Concentric Orbital Weight-Sphere `Q`
+The Quintal mark abstracts a calibrated weight and orbital liquidity core into a crisp geometric `Q`:
+- **Core:** Solid **Deep Obsidian (`#0B0F14`)** center nucleus.
+- **Inner & Mid Rings:** Layered concentric arcs in **Deep Obsidian (`#0B0F14`)** and **Electric Azure (`#2584F5`)**, flanked by 2–3 minimal orbital satellite nodes.
+- **Outer Halo:** Soft **Cool Mist Slate (`#CDDCE8`)** containment ring.
+- **Calibration Tail:** A 45° diagonal **Electric Azure (`#2584F5`)** stem extending cleanly from the nucleus to the lower-right perimeter (forming the `Q` and referencing a precision measurement needle).
+
+**Usage Rules:**
+- **App Icon / Favicon (`16px–64px`):** Simplify to 2 concentric rings + Obsidian core + Azure 45° tail so it remains razor-sharp at 16px.
+- **Inverted / Dark Surface:** Obsidian core becomes Ice Mist (`#EAF4FF`); Azure calibration stem remains `#2584F5` (or `#60A5FA` on small sizes).
+- **Clearspace:** Maintain at least `0.5×` mark diameter on all sides.
+
+### 2.2 Bilingual Wordmark Lockup
+- **LTR Lockup:** `[Orbital Q Mark]` `QUINTAL` `|` `قنطار`
+- **RTL Lockup:** `[Orbital Q Mark]` `قنطار` `|` `QUINTAL`
+- **Separator:** Subtle 1px vertical rule in Cool Mist Slate (`#CDDCE8`).
+- **Descriptor (when shown):** `AI FINANCIAL MARKETS & ECONOMICS RESEARCH WORKBENCH` / `منصة أبحاث الأسواق المالية والاقتصاد الكلي` in uppercase/tracked micro-type (`10px–11px`, `#475569`).
+
+---
+
+## 3. Color System & Design Tokens
+
+Strictly adhere to this single monochromatic-analogous scientific family. **Do not introduce purple, neon green, bright yellow, or multi-hue rainbow cards.**
+
+### 3.1 Core Palette Tokens (`src/index.css`)
+
+```css
+:root {
+  /* Atmospheric Canvas & Surfaces (Never harsh #FFFFFF full-page backgrounds) */
+  --q-canvas: #EAF4FF;            /* Ice Mist Blue — primary viewport canvas */
+  --q-surface: #F4F9FF;           /* Frosted Mist — primary bento & panel cards */
+  --q-surface-subtle: #DCECFD;    /* Soft Azure Wash — inset bays, table headers, pill rails */
+  --q-surface-hover: #D0E6FC;     /* Hover fill on interactive rows & pills */
+
+  /* Scientific Blue & Slate Hierarchy */
+  --q-powder: #B8D9F8;            /* Powder Sky — orbital rings, active soft pills, chart fills */
+  --q-slate-mist: #CDDCE8;        /* Cool Mist Slate — 1px hairline borders, dividers, outer halos */
+  --q-azure: #2584F5;             /* Electric Azure — primary brand focus, active states, main curve */
+  --q-azure-deep: #1663C7;        /* Deep Azure — hover/pressed CTA, accessible text on mist */
+
+  /* Deep Obsidian Focal Anchors & Typography */
+  --q-obsidian: #0B0F14;          /* Deep Obsidian Ink — primary text, hero KPI card, ⌘K bar, cores */
+  --q-obsidian-surface: #131A23;  /* Elevated dark surface inside Obsidian focal cards & code editors */
+  --q-obsidian-border: #233040;   /* Subtle 1px divider inside Obsidian focal modules */
+  --q-ink-secondary: #475569;     /* Secondary labels, subheadings, metadata */
+  --q-ink-muted: #64748B;         /* Axis ticks, captions, placeholders */
+
+  /* Strict Semantic Signals (Numeric Deltas, Gate Pass/Fail & Live Dots ONLY) */
+  --q-positive: #0E8F63;
+  --q-positive-bg: #D6F5E9;
+  --q-negative: #CF3434;
+  --q-negative-bg: #FCE2E2;
+  --q-warning: #C27803;
+  --q-warning-bg: #FEF1D6;
+
+  /* Elevation & Radii */
+  --q-shadow-card: 0 10px 30px -14px rgba(11, 15, 20, 0.07), 0 1px 2px rgba(11, 15, 20, 0.03);
+  --q-shadow-obsidian: 0 18px 40px -16px rgba(11, 15, 20, 0.35);
+  --q-radius-card: 18px;
+  --q-radius-inner: 12px;
+  --q-radius-pill: 9999px;
+}
+```
+
+### 3.2 Color Balance Proportions
+- **65% Atmospheric Mist (`#EAF4FF`, `#F4F9FF`, `#DCECFD`):** Calm, readable workspace canvas and panels.
+- **18% Obsidian Ink (`#0B0F14`):** Typography, 1–2 focal hero cards per view, `⌘K` command pill, and orbital cores.
+- **12% Powder & Mist Slate (`#B8D9F8`, `#CDDCE8`):** Structural hairlines, orbital halos, soft badges, and chart area fills.
+- **5% Electric Azure (`#2584F5`):** Primary actions, active navigation indicators, primary strategy curve, and calibration highlights.
+
+---
+
+## 4. Typography & Bilingual RTL/LTR Parity
+
+### 4.1 Unified Font Triad
+All three families share matching proportions and geometric clarity across English, Arabic, and financial telemetry:
+- **English UI & Display:** `'IBM Plex Sans', system-ui, sans-serif`
+- **Arabic UI & Display:** `'IBM Plex Sans Arabic', 'IBM Plex Sans', sans-serif`
+- **Numeric Telemetry, Tickers & DSL/Python Code:** `'IBM Plex Mono', ui-monospace, monospace`
+
+### 4.2 Type Scale & Rules
+| Role | Size / Weight | Line Height | Tracking | Font & Notes |
+|---|---|---|---|---|
+| **Hero Focal Metric** | `40px–48px` / `600` | `1.05` | `-0.03em` | `IBM Plex Sans` + `tabular-nums` (e.g., `+18.42%`) |
+| **Page / Module Title** | `18px–20px` / `600` | `1.25` | `-0.015em` | Bilingual Sans |
+| **Card Header / Eyebrow** | `11px–12px` / `600` | `1.2` | `+0.06em` (EN) / `0` (AR) | Uppercase in EN, clean medium in AR |
+| **Body & Research Copy** | `14px` / `400` | `1.55` | `0` | `#0B0F14` primary, `#475569` secondary |
+| **Table & Metric Values** | `13px–14px` / `500` | `1.3` | `0` | `IBM Plex Mono`, strictly `tabular-nums` |
+| **Micro Metadata / Tags** | `11px` / `500` | `1.2` | `+0.02em` | Status pills, timestamps, SHA-256 hashes |
+
+### 4.3 First-Class Arabic RTL Rules
+- Always toggle `dir="rtl"` and `lang="ar"` at the document root; never leave mixed layouts unmirrored.
+- Use Tailwind logical properties exclusively (`ms-*`, `me-*`, `ps-*`, `pe-*`, `text-start`, `text-end`, `start-*`, `end-*`). Never hardcode `ml-*`/`mr-*` or `text-left` for structural alignment.
+- Disable uppercase and wide letter-spacing (`tracking-normal`, `normal-case`) when rendering Arabic text.
+- Preserve standard Western numerals (`0–9`) and standard TASI ticker symbols (`1120`, `2222`) inside charts, tables, and DSL code for institutional readability.
+
+---
+
+## 5. Layout Architecture & Navigation Shell
+
+### 5.1 Airy Top Bar (`64px`, Sticky Frosted Mist)
+Instead of a cramped legacy sidebar, Quintal uses a **floating, single-row top workbench header** on `rgba(234, 244, 255, 0.86)` with `backdrop-filter: blur(12px)` and a 1px `#CDDCE8` bottom hairline:
+1. **Start Zone:** Orbital `Q` mark + `QUINTAL | قنطار` bilingual lockup.
+2. **Center Zone — Floating Pill Rail:** Contained inside a frosted capsule (`#F4F9FF`, `1px solid #CDDCE8`, `border-radius: 9999px`, `4px` inner padding). Active tab gets a soft **Powder Sky (`#DCECFD`)** fill with an **Electric Azure (`#2584F5`)** status dot and Obsidian text.
+   - Primary tabs: **Data Hub**, **Strategy Lab**, **Experiments**, **Robustness**, **Economics**, **Compare**, **MCP**, **Learn**.
+3. **End Zone:**
+   - **Obsidian Command Pill (`⌘K`):** Solid `#0B0F14` pill (`Search Research & Models...`) for instant symbol lookup, navigation, and MCP queries.
+   - **Live Status Chip:** Compact pill showing `MCP: ACTIVE` / `RIYADH · AST` + `EN / عربي` switcher.
+
+### 5.2 Canvas & Grid Rhythm
+- **Max Content Width:** `1440px` centered with `24px` horizontal padding (`16px` on compact screens).
+- **Bento Grid Gap:** `20px` between primary modules.
+- **Primary Asymmetric Split (Hero Row):** `8-column` luminous Frosted Mist canvas (`#F4F9FF`) paired with a `4-column` **Deep Obsidian (`#0B0F14`) Focal Anchor Card** on the end side.
+- **Strict Prohibition on Desktop Right-Side Drawers:** Keep inspector controls, parameter forms, and run details inline or in clean expandable panels—never slide-over desktop drawers covering charts.
+
+---
+
+## 6. Scientific Data Visualization Grammar
+
+### 6.1 Signature Orbital Cluster Visualization
+Used for TASI sector liquidity hubs, portfolio weight distribution, and parameter sensitivity clusters:
+- Rendered in crisp SVG/Canvas on `#F4F9FF`.
+- Each entity is a **concentric node**: outer translucent `#B8D9F8` halo (radius scaled to weight/volume) + mid `#2584F5` orbital ring + solid `#0B0F14` core.
+- Subtle radial ticks and crisp leader labels (`Saudi Aramco · 2222`, `Al Rajhi Bank · 1120`).
+
+### 6.2 Equity Curves, Macro Series & Candlesticks
+- **Primary Strategy / Alpha Series:** Electric Azure (`#2584F5`), `2px` smooth stroke with a vertical linear gradient fill from `rgba(37, 132, 245, 0.22)` to `rgba(37, 132, 245, 0.0)`.
+- **Benchmark (TASI) Series:** Deep Obsidian (`#0B0F14`), `1.75px` crisp stroke.
+- **Secondary Comparison Series:** Cool Slate (`#64748B`) dashed or Powder Sky (`#7FB8F2`).
+- **Candlesticks (TradingView Lightweight Charts):**
+  - Up candle: `#0E8F63` (disciplined emerald) or `#2584F5` (azure mode).
+  - Down candle: `#0B0F14` (obsidian) or `#CF3434` (muted crimson).
+  - Chart gridlines: `rgba(205, 220, 232, 0.55)` horizontal-only hairlines; crosshair in `#2584F5` dashed.
+- **Hover Callouts:** Frosted Mist pill (`#F4F9FF`, `1px solid #B8D9F8`) or Obsidian tooltip (`#0B0F14` text `#F4F9FF`) with strict `tabular-nums`.
+
+---
+
+## 7. Core Component Specifications
+
+1. **Frosted Mist Card (Default Module):**
+   - Background `#F4F9FF`, border `1px solid #CDDCE8`, radius `18px`, padding `20px–24px`, shadow `var(--q-shadow-card)`.
+   - Top header row with tracked uppercase eyebrow title on the start side and compact pill controls/metadata on the end side.
+2. **Obsidian Focal Card (1 per view max):**
+   - Background `#0B0F14` (subtle radial sheen `radial-gradient(circle at top right, #162334, #0B0F14 65%)`), border `1px solid #1E293B`, radius `18px`, shadow `var(--q-shadow-obsidian)`.
+   - Hero metric in `#7FB8F2` or `#F4F9FF` (`42px`, `600`, `tabular-nums`); supporting 2-column metric grid separated by `#1E293B` hairlines; bottom action button in crisp `#EAF4FF` with `#0B0F14` text.
+3. **Buttons & Controls:**
+   - **Primary CTA:** Solid Electric Azure (`#2584F5`), hover `#1663C7`, white/mist text, `border-radius: 10px` (or `9999px` in pill bars).
+   - **High-Contrast CTA (on Ice Mist):** Solid Deep Obsidian (`#0B0F14`), `#F4F9FF` text.
+   - **Secondary / Ghost:** `#DCECFD` background, `#0B0F14` text, `1px solid #B8D9F8`.
+   - **Segmented Timeframe / Mode Pills:** Inset `#DCECFD` track with `#F4F9FF` or `#0B0F14` active pill.
+4. **Data Tables:**
+   - Clean horizontal hairlines (`1px solid #DCECFD`), zero vertical cell borders.
+   - Header row in `11px` uppercase `#64748B` on `#EAF4FF` tint.
+   - Numeric columns strictly end-aligned (`text-end font-mono tabular-nums`).
+   - Status/signal tags rendered as soft rounded pills (`#DCECFD` + `#1663C7` for neutral/conviction, `#D6F5E9` + `#0E8F63` for positive/pass, `#FCE2E2` + `#CF3434` for negative/fail).
+5. **DSL & Python Strategy Editor Bay:**
+   - Recessed `#0B0F14` container (`border-radius: 14px`) with `IBM Plex Mono`, Powder Sky `#93C5FD` keywords, Electric Azure `#38BDF8` functions, `#F4F9FF` identifiers, and `#64748B` comments.
+6. **Loading & Empty States:**
+   - Concentric pulsing orbital rings in `#B8D9F8` and `#2584F5`—never generic grey spinning wheels.
+
+---
+
+## 8. Workbench Page Mapping (All 8 Modules)
+
+| Page (`frontend/src/pages/`) | Primary Visual Layout | Deep Obsidian Focal Anchor |
+|---|---|---|
+| **`DataHub.tsx`** | Orbital TASI & Dataset Coverage Map + Frosted Mist Market/CSV Ingestion & Snapshot Registry (with SHA-256 hash pills) | Live Feed & Active Snapshot Integrity Card (`Rows`, `Date Range`, `SHA-256`) |
+| **`StrategyLab.tsx`** | Recessed Obsidian DSL/Python Editor + Inline Parameter Controls + Live Candlestick & Signal Preview | Strategy Run Summary & Execution CTA Card (`Sharpe`, `CAGR`, `Max DD`, `Run Backtest`) |
+| **`ExperimentsLab.tsx`** | Fluid Equity Curve vs. TASI Benchmark Divergence Chart + Trade Ledger & Run History Table | Selected Experiment Alpha & Risk Readout Card |
+| **`RobustnessLab.tsx`** | Walk-Forward Windows, Monte Carlo Fan Chart (layered Powder Sky bands), and Parameter Sensitivity Grid | Robustness Pass/Fail Verdict & Out-of-Sample Decay Card |
+| **`EconomicsLab.tsx`** | Saudi Macro (SAMA, Non-Oil GDP, CPI, Brent) vs. TASI Dual-Series Chart + Indicator Comparison Cards | Macro Regime Synthesis & Correlation Summary Card |
+| **`CompareLab.tsx`** | Multi-Strategy Overlay Equity Chart + Orbital Portfolio Weight Comparison + Side-by-Side Metric Table | Winning Strategy / Risk-Adjusted Leader Card |
+| **`McpHub.tsx`** | `quintal-mcp` 11-Tool & `research://*` Resource Catalog + BYO-MCP Registry + 4-Format Exporter Cards | Live MCP Runtime Status & Endpoint Connection Card (`:3501`) |
+| **`LearningTrack.tsx`** | Calm Editorial Curriculum Cards for the 8 Canonical Strategies + Interactive Concept Diagrams | Active Track Progress & Launch-in-Lab Card |
+
+---
+
+## 9. Hard Prohibitions (Never Do This)
+
+- **No Stark `#FFFFFF` Full-Page Backgrounds:** Always ground the app in Ice Mist Blue (`#EAF4FF`) and Frosted Mist (`#F4F9FF`).
+- **No Rainbow Dashboards:** Never color-code cards in orange + purple + yellow + pink + green simultaneously. Stay strictly inside the Ice Mist / Powder Sky / Electric Azure / Obsidian family (with muted semantic green/red reserved exclusively for numeric deltas and pass/fail gates).
+- **No Legacy Carryover:** Do not reuse any color, gradient, shadow, sidebar, or card markup from `archive/lovable-v1` or the pre-redesign frontend.
+- **No Cluttered Trading Casino Chrome:** No flashing tickers, neon glow shadows, excessive borders, or cramped 10px tables.
+- **No Desktop Right-Side Slide-Over Drawers:** Keep workflows inline and spatial.
