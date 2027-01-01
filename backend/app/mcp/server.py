@@ -34,6 +34,11 @@ from app.engine.econometrics import (
 )
 from app.engine.python_sandbox import validate_python_strategy
 from app.engine.robustness import run_monte_carlo, run_parameter_sweep, run_walk_forward
+from app.economics.policy_docs import (
+    get_vision_taxonomy,
+    list_vision_kpis,
+    search_policy_corpus,
+)
 from app.mcp.catalog import MCP_RESOURCES, MCP_TOOLS, PROTOCOL_VERSION, SERVER_INFO
 from app.reports.exporter import export_run_report
 
@@ -521,6 +526,22 @@ async def _dispatch_tool_impl(db: AsyncSession, name: str, args: dict[str, Any])
             "media_type": media_type,
             "content": raw_bytes.decode("utf-8"),
         }
+
+    if name == "search_vision2030_docs":
+        return search_policy_corpus(
+            query=args["query"],
+            doc_slugs=args.get("doc_slugs"),
+            limit=int(args.get("limit", 10)),
+        )
+
+    if name == "get_vision2030_kpis":
+        return list_vision_kpis(
+            vrp=args.get("vrp"),
+            pace_status=args.get("pace_status"),
+        )
+
+    if name == "get_vision2030_taxonomy":
+        return get_vision_taxonomy()
 
     raise ValueError(f"Unknown MCP tool: '{name}'")
 

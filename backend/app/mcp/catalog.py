@@ -177,6 +177,35 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "required": ["run_id"],
         },
     },
+    {
+        "name": "search_vision2030_docs",
+        "description": "Bilingual Arabic/English RRF hybrid search across archived Saudi Vision 2030 Founding PDFs and 2025 Annual Reports returning exact page citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Arabic or English search query"},
+                "doc_slugs": {"type": "array", "items": {"type": "string"}},
+                "limit": {"type": "integer", "default": 10},
+            },
+            "required": ["query"],
+        },
+    },
+    {
+        "name": "get_vision2030_kpis",
+        "description": "Retrieve Thriving Economy (اقتصاد مزدهر) Vision 2030 economic KPIs with 2016 baseline, 2025/2026 actuals, 2030 target, Time-Pace status, TASI links, and PDF citations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "vrp": {"type": "string", "description": "Optional VRP filter (FSDP, NIDLP, PIF, NTP, NIS, NIndS)"},
+                "pace_status": {"type": "string", "enum": ["surpassed", "ahead_of_pace", "on_track", "behind_pace"]},
+            },
+        },
+    },
+    {
+        "name": "get_vision2030_taxonomy",
+        "description": "Retrieve the Saudi Vision 2030 Thriving Economy strategic hierarchy (Pillar -> L1 -> L2 -> VRPs & TASI sectors).",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
 ]
 
 MCP_RESOURCES: list[dict[str, Any]] = [

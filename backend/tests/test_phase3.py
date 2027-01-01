@@ -123,7 +123,7 @@ def test_research_exporters_all_formats() -> None:
 
 def test_mcp_catalog_and_optional_jsonrpc() -> None:
     assert SERVER_INFO["name"] == "quintal-mcp"
-    assert len(MCP_TOOLS) == 11
+    assert len(MCP_TOOLS) == 14
     assert len(MCP_RESOURCES) == 4
     tool_names = {t["name"] for t in MCP_TOOLS}
     expected = {
@@ -138,6 +138,9 @@ def test_mcp_catalog_and_optional_jsonrpc() -> None:
         "dissect_run_trades",
         "run_econometrics",
         "export_research_report",
+        "search_vision2030_docs",
+        "get_vision2030_kpis",
+        "get_vision2030_taxonomy",
     }
     assert tool_names == expected
 
