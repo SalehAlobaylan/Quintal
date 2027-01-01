@@ -1,8 +1,9 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:0.8.7-pg16
     container_name: quintal-postgres
     restart: unless-stopped
+    shm_size: 512m
     environment:
       POSTGRES_USER: quintal
       POSTGRES_PASSWORD: quintal

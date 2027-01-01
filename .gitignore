@@ -27,5 +27,7 @@ frontend/.vite/
 *.swp
 *.log
 
-# Local Uploaded Economic PDF Assets
+# Local Uploaded Economic & Policy PDF Assets (keep extracted JSON index tracked)
 backend/data/econ_reports/
+backend/data/policy_docs/SAU/*.pdf
+
