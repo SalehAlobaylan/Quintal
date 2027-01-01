@@ -21,6 +21,7 @@ import {
 import { api, type LearningModule, type RunDetail, type RunTrade } from "@/api/client";
 import { CandlestickChart } from "@/components/charts/CandlestickChart";
 import { EquityChart } from "@/components/charts/EquityChart";
+import { ChartPlainNarrative, Explainable } from "@/components/explain/Explainable";
 import { RegimeRidgelineHorizon } from "@/components/visuals/RegimeRidgelineHorizon";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -491,9 +492,11 @@ export function ResearchStudio() {
               <div className="space-y-2.5 text-xs">
                 <div>
                   <div className="mb-1 flex justify-between">
-                    <span className="text-q-inkSecondary">
-                      {isAr ? "المتوسط السريع (Fast SMA)" : "Fast SMA Window"}
-                    </span>
+                    <Explainable id="sma_crossover">
+                      <span className="text-q-inkSecondary">
+                        {isAr ? "المتوسط السريع (Fast SMA)" : "Fast SMA Window"}
+                      </span>
+                    </Explainable>
                     <span className="font-mono font-semibold text-q-azureDeep tabular-nums">
                       {fastWindow}
                     </span>
@@ -515,9 +518,11 @@ export function ResearchStudio() {
 
                 <div>
                   <div className="mb-1 flex justify-between">
-                    <span className="text-q-inkSecondary">
-                      {isAr ? "المتوسط البطيء (Slow SMA)" : "Slow SMA Window"}
-                    </span>
+                    <Explainable id="sma_crossover">
+                      <span className="text-q-inkSecondary">
+                        {isAr ? "المتوسط البطيء (Slow SMA)" : "Slow SMA Window"}
+                      </span>
+                    </Explainable>
                     <span className="font-mono font-semibold text-q-azureDeep tabular-nums">
                       {slowWindow}
                     </span>
@@ -540,7 +545,9 @@ export function ResearchStudio() {
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div>
                     <div className="mb-1 flex justify-between text-[11px]">
-                      <span className="font-medium text-q-negative">SL %</span>
+                      <Explainable id="tp_sl">
+                        <span className="font-medium text-q-negative">SL %</span>
+                      </Explainable>
                       <span className="font-mono font-semibold tabular-nums">{stopLoss}%</span>
                     </div>
                     <input
@@ -745,37 +752,55 @@ export function ResearchStudio() {
             {/* 5 Institutional KPI Cells */}
             <div className="mt-4 grid grid-cols-2 gap-3 border-t border-q-obsidianBorder pt-4 sm:grid-cols-5">
               <div>
-                <div className="text-[11px] text-slate-400">Sharpe / Sortino</div>
+                <Explainable id="sharpe" value={Number(m.sharpe_ratio ?? 0)} tone="dark">
+                  <span className="text-[11px] text-slate-400">Sharpe / Sortino</span>
+                </Explainable>
                 <div dir="ltr" className="mt-0.5 font-mono text-sm font-semibold text-q-surface tabular-nums">
                   {String(m.sharpe_ratio ?? 0)} / {String(m.sortino_ratio ?? 0)}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">Max Drawdown</div>
+                <Explainable id="max_drawdown" value={-maxDd} tone="dark">
+                  <span className="text-[11px] text-slate-400">Max Drawdown</span>
+                </Explainable>
                 <div dir="ltr" className="mt-0.5 font-mono text-sm font-semibold text-rose-300 tabular-nums">
                   -{maxDd.toFixed(2)}%
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">CAGR</div>
+                <Explainable id="cagr" value={Number(m.cagr_pct ?? 0)} tone="dark">
+                  <span className="text-[11px] text-slate-400">CAGR</span>
+                </Explainable>
                 <div dir="ltr" className="mt-0.5 font-mono text-sm font-semibold text-q-surface tabular-nums">
                   {String(m.cagr_pct ?? 0)}%
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">Win / Profit Factor</div>
+                <Explainable id="win_profit_factor" tone="dark">
+                  <span className="text-[11px] text-slate-400">Win / Profit Factor</span>
+                </Explainable>
                 <div dir="ltr" className="mt-0.5 font-mono text-sm font-semibold text-emerald-300 tabular-nums">
                   {String(m.win_rate_pct ?? 0)}% / {String(m.profit_factor ?? 0)}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-slate-400">SHA-256 Snapshot</div>
+                <Explainable id="snapshot_hash" tone="dark">
+                  <span className="text-[11px] text-slate-400">SHA-256 Snapshot</span>
+                </Explainable>
                 <div dir="ltr" className="mt-0.5 font-mono text-xs font-semibold text-q-powder">
                   #{(runDetail.data_snapshot_hash ?? "8f4c2b91a0e7").slice(0, 10)}
                 </div>
               </div>
             </div>
           </div>
+
+          <ChartPlainNarrative
+            conceptId="sharpe"
+            value={Number(m.sharpe_ratio ?? 0)}
+            ticker={activeTicker}
+            textAr={`هذه الاستراتيجية على ${activeTicker} حققت عائدًا ${totalRet >= 0 ? "+" : ""}${totalRet.toFixed(1)}% مع جودة عائد (Sharpe) تساوي ${String(m.sharpe_ratio ?? 0)} وأسوأ هبوط مؤقت -${maxDd.toFixed(1)}%. اضغط أي مؤشر بالأعلى لرؤية شرحه الحقيقي.`}
+            textEn={`This strategy on ${activeTicker} delivered ${totalRet >= 0 ? "+" : ""}${totalRet.toFixed(1)}% with Sharpe ${String(m.sharpe_ratio ?? 0)} and max drawdown -${maxDd.toFixed(1)}%. Click any dashed KPI above for its live breakdown.`}
+          />
 
           {/* Fixed In-Place Analytical Lens Bar (Zero Route Jumps) */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-full border border-q-slate bg-q-surface p-1.5 shadow-q-pill">

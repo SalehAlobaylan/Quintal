@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  BookOpen,
   Command,
+  Compass,
   Cpu,
   Database,
   FlaskConical,
   GitCompare,
   Globe,
+  GraduationCap,
+  PlayCircle,
   Plus,
   Search,
   Sparkles,
@@ -14,11 +18,15 @@ import {
 } from "lucide-react";
 import { api } from "@/api/client";
 import { QuintalLockup } from "@/components/brand/QuintalMark";
+import { GuidedTourOverlay } from "@/components/explain/GuidedTourOverlay";
+import { PlaybookLauncher } from "@/components/explain/PlaybookLauncher";
 import { DataIngestDrawer } from "@/components/shell/DataIngestDrawer";
 import { McpCopilotDrawer } from "@/components/shell/McpCopilotDrawer";
+import { useExplainMode } from "@/contexts/ExplainModeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspace, type WorkbenchMode } from "@/contexts/WorkspaceContext";
 import { CompareBriefs } from "@/pages/CompareBriefs";
+import { LearningTrack } from "@/pages/LearningTrack";
 import { ResearchStudio } from "@/pages/ResearchStudio";
 import { UniverseMacro } from "@/pages/UniverseMacro";
 
@@ -42,7 +50,16 @@ export default function App() {
     compareTray,
     setMcpDrawerOpen,
     setIngestDrawerOpen,
+    learningModalOpen,
+    setLearningModalOpen,
   } = useWorkspace();
+
+  const {
+    explainMode,
+    toggleExplainMode,
+    setPlaybookOpen,
+    startTour,
+  } = useExplainMode();
 
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
@@ -57,11 +74,12 @@ export default function App() {
         setMcpDrawerOpen(true);
       } else if (e.key === "Escape") {
         setCmdOpen(false);
+        setLearningModalOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [setMcpDrawerOpen]);
+  }, [setMcpDrawerOpen, setLearningModalOpen]);
 
   const { data: health, isError } = useQuery<HealthResponse>({
     queryKey: ["health"],
@@ -128,6 +146,52 @@ export default function App() {
       run: () => setActiveMode(m.key),
     })),
     {
+      id: "toggle-explain",
+      icon: GraduationCap,
+      title: isAr
+        ? explainMode
+          ? "إيقاف وضع الشرح والتعلم (Shift+?)"
+          : "تشغيل وضع الشرح والتعلم (Shift+?)"
+        : explainMode
+          ? "Turn OFF Explain Mode (Shift+?)"
+          : "Turn ON Explain Mode (Shift+?)",
+      subtitle: isAr
+        ? "إظهار أو إخفاء الشروحات التفاعلية وسطر قراءة الرسومات في كل الشاشات"
+        : "Toggle 4-layer concept cards and plain-English chart captions everywhere",
+      badge: explainMode ? "ON" : "LEARN",
+      run: () => toggleExplainMode(),
+    },
+    {
+      id: "open-playbooks",
+      icon: Compass,
+      title: isAr ? "من أين أبدأ؟ (مسارات بحثية جاهزة)" : "Start Here — Goal-Driven Playbooks",
+      subtitle: isAr
+        ? "4 أسئلة عملية تفتح لك العدسة المناسبة مع شرح حي فوري"
+        : "4 one-click workflows tailored for non-specialists & quick exploration",
+      badge: "GUIDE",
+      run: () => setPlaybookOpen(true),
+    },
+    {
+      id: "open-learning-lab",
+      icon: BookOpen,
+      title: isAr ? "المختبر التعليمي التفاعلي (8 دروس)" : "Interactive Learning Track (8 Modules)",
+      subtitle: isAr
+        ? "جرّب مفاهيم التحليل الكمي واستنسخ استراتيجيات جاهزة"
+        : "Run interactive quantitative lessons and clone templates into Studio",
+      badge: "LAB",
+      run: () => setLearningModalOpen(true),
+    },
+    {
+      id: "start-tour",
+      icon: PlayCircle,
+      title: isAr ? "بدء الجولة التعريفية السريعة (4 خطوات)" : "Start Quick Guided Tour (4 Steps)",
+      subtitle: isAr
+        ? "جولة اختيارية مختصرة للتعرف على دورة البحث في قنطار"
+        : "Optional 60-second spotlight walkthrough of Quintal",
+      badge: "TOUR",
+      run: () => startTour(),
+    },
+    {
       id: "open-mcp",
       icon: Cpu,
       title: isAr ? "فتح مساعد وأدوات MCP (⌘J)" : "Open MCP Copilot Drawer (⌘J)",
@@ -186,7 +250,7 @@ export default function App() {
 
             <button
               onClick={() => setCmdOpen(true)}
-              className="hidden items-center gap-2 rounded-full border border-q-powder bg-q-subtle/90 px-3 py-1 font-mono text-[11px] font-semibold text-q-obsidian transition hover:border-q-azure xl:flex"
+              className="hidden items-center gap-2 rounded-full border border-q-powder bg-q-subtle/90 px-3 py-1 font-mono text-[11px] font-semibold text-q-obsidian transition hover:border-q-azure 2xl:flex"
               title={isAr ? "تغيير السياق النشط" : "Switch active research context"}
             >
               <span className="h-1.5 w-1.5 rounded-full bg-q-azure" />
@@ -200,6 +264,7 @@ export default function App() {
 
           {/* Center Zone: ONLY 3 Core Mental Modes */}
           <nav
+            data-tour="modes"
             aria-label="Workbench modes"
             className="flex items-center gap-1 rounded-full border border-q-slate bg-q-surface/95 p-1 shadow-q-pill"
           >
@@ -232,11 +297,43 @@ export default function App() {
             })}
           </nav>
 
-          {/* End Zone: ⌘K Command + Clickable MCP Copilot Drawer Trigger + Locale */}
-          <div className="flex shrink-0 items-center gap-2">
+          {/* End Zone: Start Here Playbooks + Toggleable Explain Mode + ⌘K + MCP + Locale */}
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
+              onClick={() => setPlaybookOpen(true)}
+              className="flex items-center gap-1.5 rounded-full border border-q-slate bg-q-surface px-3 py-1.5 text-xs font-medium text-q-obsidian transition hover:border-q-azure hover:bg-q-subtle"
+              title={isAr ? "مسارات بحثية جاهزة للبدء السريع" : "Start Here — Goal-Driven Playbooks"}
+            >
+              <Compass className="h-3.5 w-3.5 text-q-azure" />
+              <span className="hidden sm:inline">{isAr ? "من أين أبدأ؟" : "Start Here"}</span>
+            </button>
+
+            <button
+              data-tour="explain-toggle"
+              onClick={toggleExplainMode}
+              aria-pressed={explainMode}
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                explainMode
+                  ? "border-q-azure bg-q-azure text-white shadow-sm"
+                  : "border-q-slate bg-q-surface text-q-obsidian hover:border-q-azure hover:bg-q-subtle"
+              }`}
+              title={
+                isAr
+                  ? "تشغيل / إيقاف وضع الشرح والتعلم (Shift + ?)"
+                  : "Toggle Explain & Learning Mode (Shift + ?)"
+              }
+            >
+              <GraduationCap className={`h-3.5 w-3.5 ${explainMode ? "text-white" : "text-q-azure"}`} />
+              <span>{isAr ? "وضع الشرح" : "Explain"}</span>
+              {explainMode && (
+                <span className="h-1.5 w-1.5 rounded-full bg-white motion-safe:animate-pulse" />
+              )}
+            </button>
+
+            <button
+              data-tour="command-palette"
               onClick={() => setCmdOpen(true)}
-              className="flex items-center gap-1.5 rounded-full bg-q-obsidian px-3 py-1.5 text-xs font-medium text-q-surface shadow-q-pill transition hover:bg-[#172130]"
+              className="flex items-center gap-1.5 rounded-full bg-q-obsidian px-2.5 py-1.5 text-xs font-medium text-q-surface shadow-q-pill transition hover:bg-[#172130]"
               title="Command Palette (⌘K)"
             >
               <Command className="h-3.5 w-3.5 text-q-powder" />
@@ -247,7 +344,7 @@ export default function App() {
 
             <button
               onClick={() => setMcpDrawerOpen(true)}
-              className="flex items-center gap-2 rounded-full border border-q-slate bg-q-surface px-3 py-1.5 font-mono text-[11px] font-medium text-q-obsidian transition hover:border-q-azure hover:bg-q-subtle"
+              className="hidden items-center gap-1.5 rounded-full border border-q-slate bg-q-surface px-2.5 py-1.5 font-mono text-[11px] font-medium text-q-obsidian transition hover:border-q-azure hover:bg-q-subtle md:flex"
               title={isAr ? "فتح درج مساعد MCP (⌘J)" : "Open MCP Copilot Drawer (⌘J)"}
             >
               <span
@@ -255,12 +352,12 @@ export default function App() {
                   dbOk ? "bg-q-positive" : isError ? "bg-q-warning" : "bg-q-azure"
                 }`}
               />
-              <span>{dbOk ? "MCP · PG OK" : "MCP Copilot"}</span>
+              <span>{dbOk ? "MCP · PG" : "MCP"}</span>
             </button>
 
             <button
               onClick={toggleLang}
-              className="flex items-center gap-1.5 rounded-full border border-q-slate bg-q-surface px-3 py-1.5 text-xs font-medium text-q-obsidian transition hover:border-q-azure hover:bg-q-subtle"
+              className="flex items-center gap-1 rounded-full border border-q-slate bg-q-surface px-2.5 py-1.5 text-xs font-medium text-q-obsidian transition hover:border-q-azure hover:bg-q-subtle"
               title={isAr ? "Switch to English" : "التحويل إلى العربية"}
             >
               <Globe className="h-3.5 w-3.5 text-q-azure" />
@@ -269,6 +366,36 @@ export default function App() {
           </div>
         </div>
       </header>
+
+      {/* Subtle Active Explain Mode Banner (Only shown when Explain Mode is ON) */}
+      {explainMode && (
+        <div className="border-b border-q-azure/25 bg-q-azure/10">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-xs sm:px-6">
+            <div className="flex items-center gap-2 text-q-obsidian">
+              <GraduationCap className="h-3.5 w-3.5 text-q-azureDeep" />
+              <span>
+                {isAr
+                  ? "وضع الشرح والتعلم مفعّل — اضغط أي مصطلح عليه خط منقّط أو علامة (؟) لرؤية شرح حي ورسم توضيحي فوري."
+                  : "Explain Mode is ON — click any dashed term or (?) icon for a live data-aware card and visual diagram."}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setLearningModalOpen(true)}
+                className="rounded-full bg-q-surface px-2.5 py-0.5 text-[11px] font-semibold text-q-azureDeep shadow-sm hover:bg-q-subtle"
+              >
+                {isAr ? "المختبر التعليمي (8 دروس)" : "Learning Lab (8 Modules)"}
+              </button>
+              <button
+                onClick={toggleExplainMode}
+                className="rounded-full bg-q-obsidian px-2.5 py-0.5 text-[11px] font-semibold text-q-surface hover:bg-q-azure"
+              >
+                {isAr ? "إيقاف وضع الشرح" : "Turn Off"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Subtle Cold-Start Demo Banner (Only shown when Postgres has 0 synced assets) */}
       {isDemoMode && (
@@ -293,7 +420,7 @@ export default function App() {
       )}
 
       {/* Main Luminous Research Stage */}
-      <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 lg:py-6">
+      <main data-tour="main-stage" className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 lg:py-6">
         {activeMode === "studio" && <ResearchStudio />}
         {activeMode === "universe" && <UniverseMacro />}
         {activeMode === "compare" && <CompareBriefs />}
@@ -316,9 +443,44 @@ export default function App() {
         </div>
       )}
 
-      {/* Global Slide-Over Drawers */}
+      {/* Global Slide-Over Drawers & Explainability Overlays */}
       <McpCopilotDrawer />
       <DataIngestDrawer />
+      <PlaybookLauncher />
+      <GuidedTourOverlay />
+
+      {/* Interactive Learning Track Modal Overlay (8 Quantitative Modules) */}
+      {learningModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-q-obsidian/50 p-4 backdrop-blur-sm"
+          onClick={() => setLearningModalOpen(false)}
+        >
+          <div
+            className="relative max-h-[90vh] w-full max-w-6xl overflow-y-auto rounded-3xl border border-q-slate bg-q-canvas p-5 shadow-2xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-q-slate pb-3">
+              <div className="flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-q-azure" />
+                <span className="text-sm font-bold text-q-obsidian">
+                  {isAr
+                    ? "المختبر التعليمي التفاعلي — قنطار"
+                    : "Quintal Interactive Learning Lab"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLearningModalOpen(false)}
+                className="rounded-xl p-1.5 text-q-inkMuted hover:bg-q-surface hover:text-q-obsidian"
+                aria-label={isAr ? "إغلاق" : "Close"}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <LearningTrack />
+          </div>
+        </div>
+      )}
 
       {/* Obsidian ⌘K Koyfin-Inspired Command Palette */}
       {cmdOpen && (
@@ -338,8 +500,8 @@ export default function App() {
                 onChange={(e) => setCmdQuery(e.target.value)}
                 placeholder={
                   isAr
-                    ? "اكتب رمز سهم (2222.SR) أو وضعاً أو أداة MCP..."
-                    : "Jump to ticker (2222.SR), workspace mode, or MCP drawer..."
+                    ? "اكتب رمز سهم (2222.SR) أو وضعاً أو وضع الشرح أو أداة MCP..."
+                    : "Jump to ticker (2222.SR), Explain Mode, Playbooks, or MCP..."
                 }
                 className="w-full bg-transparent text-sm text-q-surface placeholder:text-slate-400 focus:outline-none"
               />

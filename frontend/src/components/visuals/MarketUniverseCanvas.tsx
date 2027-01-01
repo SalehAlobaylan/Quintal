@@ -13,6 +13,9 @@ import {
 } from "lucide-react";
 import { api, type Asset } from "@/api/client";
 import { OrbitalClusterMap } from "@/components/brand/OrbitalClusterMap";
+import { ChartPlainNarrative, Explainable } from "@/components/explain/Explainable";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
+import type { ConceptId } from "@/explain/registry";
 
 export type MarketLens = "orbital" | "rotation" | "mst" | "beeswarm";
 type BeeswarmMetric = "return_pct" | "volatility_pct" | "liquidity_ratio";
@@ -95,7 +98,7 @@ export function MarketUniverseCanvas({
   onSelectTicker,
   isAr,
 }: MarketUniverseCanvasProps) {
-  const [lens, setLens] = useState<MarketLens>("orbital");
+  const { marketLens: lens, setMarketLens: setLens } = useWorkspace();
   const [timeIdx, setTimeIdx] = useState(REGIME_DATES.length - 1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [corrThreshold, setCorrThreshold] = useState(0.45);
@@ -339,6 +342,89 @@ export function MarketUniverseCanvas({
           )}
         </div>
       </div>
+
+      {/* LIVE DATA-AWARE PLAIN-ENGLISH CAPTION (Visible only when Explain Mode is ON) */}
+      {(() => {
+        const selSnap = resolveSnapshot(selectedTicker, safeTimeIdx);
+        const strongestEdge = mstGraph.edges.reduce(
+          (best, e) => (!best || e.rho > best.rho ? e : best),
+          null as { from: number; to: number; rho: number; dist: number } | null
+        );
+        const strongPairA = strongestEdge ? mstGraph.nodes[strongestEdge.from]?.asset.ticker : "2222.SR";
+        const strongPairB = strongestEdge ? mstGraph.nodes[strongestEdge.to]?.asset.ticker : "2010.SR";
+        const quadAr =
+          selSnap.rsRatio >= 100 && selSnap.rsMomentum >= 100
+            ? "القيادي (Leading)"
+            : selSnap.rsRatio >= 100
+              ? "يضعف (Weakening)"
+              : selSnap.rsMomentum >= 100
+                ? "يتحسّن (Improving)"
+                : "المتأخر (Lagging)";
+        const quadEn =
+          selSnap.rsRatio >= 100 && selSnap.rsMomentum >= 100
+            ? "Leading (+/+)"
+            : selSnap.rsRatio >= 100
+              ? "Weakening (+/-)"
+              : selSnap.rsMomentum >= 100
+                ? "Improving (-/+)"
+                : "Lagging (-/-)";
+        const lensConcept: ConceptId =
+          lens === "orbital"
+            ? "orbital_clusters"
+            : lens === "rotation"
+              ? "rrg"
+              : lens === "mst"
+                ? "mst"
+                : beeswarmMetric === "return_pct"
+                  ? "return_pct"
+                  : beeswarmMetric === "volatility_pct"
+                    ? "volatility_pct"
+                    : "liquidity_ratio";
+
+        const metricVal =
+          beeswarmMetric === "return_pct"
+            ? selSnap.returnPct
+            : beeswarmMetric === "volatility_pct"
+              ? selSnap.volatilityPct
+              : selSnap.liquidityRatio;
+
+        const textAr =
+          lens === "orbital"
+            ? `السهم المختار ${selectedTicker} يظهر داخل الخريطة المدارية؛ حجم الهالة يعكس عمق الشموع والسيولة النسبية (${selSnap.liquidityRatio}x).`
+            : lens === "rotation"
+              ? `سهم ${selectedTicker} يقع حاليًا في ربع ${quadAr} مقارنة بمؤشر تاسي (RS ${selSnap.rsRatio} · زخم ${selSnap.rsMomentum}).`
+              : lens === "mst"
+                ? `أقوى ترابط في الشبكة الآن بين ${strongPairA} و${strongPairB} بمعامل ارتباط ρ = ${strongestEdge?.rho.toFixed(2) ?? "0.75"} — تذكّر أن الارتباط لا يعني السببية.`
+                : beeswarmMetric === "return_pct"
+                  ? `سهم ${selectedTicker} حقق عائدًا ${selSnap.returnPct >= 0 ? "+" : ""}${selSnap.returnPct}% مقارنة بوسيط السلة ${beeswarmLayout.median}% (${selSnap.returnPct >= beeswarmLayout.median ? "أعلى من الوسيط" : "دون الوسيط"}).`
+                  : beeswarmMetric === "volatility_pct"
+                    ? `معدل التقلب السنوي لسهم ${selectedTicker} هو ${selSnap.volatilityPct}% (تذبذب يومي معتاد حدود ±${(selSnap.volatilityPct / Math.sqrt(252)).toFixed(2)}%).`
+                    : `نسبة سيولة ${selectedTicker} تبلغ ${selSnap.liquidityRatio}x من متوسط 6 أشهر مقارنة بوسيط السلة ${beeswarmLayout.median}x.`;
+
+        const textEn =
+          lens === "orbital"
+            ? `${selectedTicker} is highlighted in the Orbital Cluster Map; halo size reflects bar depth and relative liquidity (${selSnap.liquidityRatio}x).`
+            : lens === "rotation"
+              ? `${selectedTicker} is currently in the ${quadEn} quadrant vs ^TASI.SR (RS ${selSnap.rsRatio} · Mom ${selSnap.rsMomentum}).`
+              : lens === "mst"
+                ? `Tightest backbone link right now is ${strongPairA} ↔ ${strongPairB} at ρ = ${strongestEdge?.rho.toFixed(2) ?? "0.75"} — remember correlation is not causation.`
+                : beeswarmMetric === "return_pct"
+                  ? `${selectedTicker} returned ${selSnap.returnPct >= 0 ? "+" : ""}${selSnap.returnPct}% vs basket median ${beeswarmLayout.median}% (${selSnap.returnPct >= beeswarmLayout.median ? "above median" : "below median"}).`
+                  : beeswarmMetric === "volatility_pct"
+                    ? `${selectedTicker} annualized volatility is ${selSnap.volatilityPct}% (~±${(selSnap.volatilityPct / Math.sqrt(252)).toFixed(2)}% typical daily move).`
+                    : `${selectedTicker} relative liquidity is ${selSnap.liquidityRatio}x its 6-month baseline vs median ${beeswarmLayout.median}x.`;
+
+        return (
+          <ChartPlainNarrative
+            conceptId={lensConcept}
+            value={metricVal}
+            benchmark={beeswarmLayout.median}
+            ticker={selectedTicker}
+            textAr={textAr}
+            textEn={textEn}
+          />
+        );
+      })()}
 
       {/* LENS 1: SIGNATURE ORBITAL LIQUIDITY CLUSTER MAP (PRESERVED!) */}
       {lens === "orbital" && (
@@ -788,9 +874,11 @@ export function MarketUniverseCanvas({
 
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-center justify-between text-[11px]">
-            <span className="font-semibold text-q-obsidian">
-              {isAr ? activeRegime.tagAr : activeRegime.tagEn}
-            </span>
+            <Explainable id="regime_scrubber">
+              <span className="font-semibold text-q-obsidian">
+                {isAr ? activeRegime.tagAr : activeRegime.tagEn}
+              </span>
+            </Explainable>
             <span dir="ltr" className="font-mono text-[10.5px] font-semibold text-q-azureDeep">
               {activeRegime.label} ({safeTimeIdx + 1}/{sliceCount})
             </span>

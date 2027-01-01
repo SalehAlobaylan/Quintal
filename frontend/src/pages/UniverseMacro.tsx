@@ -19,6 +19,7 @@ import {
 } from "recharts";
 import { api } from "@/api/client";
 import { CandlestickChart } from "@/components/charts/CandlestickChart";
+import { ChartPlainNarrative, Explainable } from "@/components/explain/Explainable";
 import { MacroCycleClock } from "@/components/visuals/MacroCycleClock";
 import { MarketUniverseCanvas } from "@/components/visuals/MarketUniverseCanvas";
 import { TadawulVolumeProfile } from "@/components/visuals/TadawulVolumeProfile";
@@ -33,9 +34,15 @@ import {
 export function UniverseMacro() {
   const { lang } = useLanguage();
   const isAr = lang === "ar";
-  const { activeTicker, setActiveTicker, setIngestDrawerOpen, openInStudio } = useWorkspace();
+  const {
+    activeTicker,
+    setActiveTicker,
+    setIngestDrawerOpen,
+    openInStudio,
+    universeSubView: subView,
+    setUniverseSubView: setSubView,
+  } = useWorkspace();
 
-  const [subView, setSubView] = useState<"assets" | "macro">("assets");
   const [selectedMacroCode, setSelectedMacroCode] = useState("SAMA_REPO");
 
   const { data: liveAssets = [] } = useQuery({
@@ -270,16 +277,30 @@ export function UniverseMacro() {
 
             <div className="q-card space-y-2 p-5 lg:col-span-5">
               <div className="flex items-center justify-between">
-                <span className="q-eyebrow">
-                  <bdi dir="ltr">{activeAsset?.ticker}</bdi> —{" "}
-                  {isAr ? `${candles.length} شمعة يومية` : `${candles.length} Daily OHLCV Bars`}
-                </span>
+                <Explainable id="candlesticks" ticker={activeAsset?.ticker}>
+                  <span className="q-eyebrow">
+                    <bdi dir="ltr">{activeAsset?.ticker}</bdi> —{" "}
+                    {isAr ? `${candles.length} شمعة يومية` : `${candles.length} Daily OHLCV Bars`}
+                  </span>
+                </Explainable>
                 <span className="font-mono text-[10px] text-q-inkMuted">TADAWUL · SAR</span>
               </div>
+              <ChartPlainNarrative
+                conceptId="candlesticks"
+                ticker={activeAsset?.ticker}
+                textAr={`كل شمعة تلخّص يوم تداول كامل لسهم ${activeAsset?.ticker ?? "2222.SR"}: الأخضر يعني إغلاق أعلى من الافتتاح، والأحمر يعني سيطرة البيع.`}
+                textEn={`Each candle summarizes one Tadawul session for ${activeAsset?.ticker ?? "2222.SR"}: green closes above open, red closes below.`}
+              />
               <CandlestickChart candles={candles} height={310} />
             </div>
 
-            <div className="lg:col-span-3">
+            <div className="space-y-2 lg:col-span-3">
+              <ChartPlainNarrative
+                conceptId="volume_profile"
+                ticker={activeAsset?.ticker}
+                textAr="أطول شريط أفقي هو نقطة التحكم (POC) — السعر الذي تركزت عنده أكبر سيولة."
+                textEn="The longest horizontal bar is the Point of Control (POC) — where most volume traded."
+              />
               <TadawulVolumeProfile
                 candles={candles}
                 ticker={activeAsset?.ticker ?? "2222.SR"}
@@ -291,6 +312,11 @@ export function UniverseMacro() {
       ) : (
         /* MACROECONOMICS VIEW */
         <div className="space-y-5">
+          <ChartPlainNarrative
+            conceptId="macro_clock"
+            textAr="ساعة الدورة الاقتصادية تربط فائدة ساما (Repo) بسعر برنت لتحديد ما إذا كانت البيئة مواتية للبنوك أم للطاقة."
+            textEn="The Saudi Macro Clock maps SAMA Repo against Brent Crude to show whether banks or energy lead the regime."
+          />
           <MacroCycleClock isAr={isAr} />
 
           <div className="grid gap-4 md:grid-cols-3">
