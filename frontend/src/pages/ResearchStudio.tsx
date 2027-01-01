@@ -811,9 +811,15 @@ export function ResearchStudio() {
               <div className="q-card space-y-2 p-4">
                 <div className="flex items-center justify-between">
                   <span className="q-eyebrow">
-                    {isAr
-                      ? `شارت الشموع مع إشارات الصفقات — ${activeTicker}`
-                      : `Candlestick Telemetry & Trade Markers — ${activeTicker}`}
+                    {isAr ? (
+                      <>
+                        شارت الشموع مع إشارات الصفقات — <bdi dir="ltr">{activeTicker}</bdi>
+                      </>
+                    ) : (
+                      <>
+                        Candlestick Telemetry &amp; Trade Markers — <bdi dir="ltr">{activeTicker}</bdi>
+                      </>
+                    )}
                   </span>
                   <span className="font-mono text-[10px] text-q-inkMuted" dir="ltr">
                     {candles.length} bars · Sun–Thu TASI

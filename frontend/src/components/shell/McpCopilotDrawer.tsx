@@ -55,7 +55,9 @@ export function McpCopilotDrawer() {
     enabled: mcpDrawerOpen,
   });
 
-  const status = liveStatus ?? DEMO_MCP_STATUS;
+  const status = liveStatus?.server ? liveStatus : DEMO_MCP_STATUS;
+  const tools = status.tools ?? [];
+  const callLogs = status.call_logs ?? [];
 
   const testToolMutation = useMutation({
     mutationFn: () => {
@@ -229,7 +231,7 @@ export function McpCopilotDrawer() {
                     {isAr ? "أداة quintal-mcp" : "quintal-mcp Tool"}
                   </label>
                   <span className="font-mono text-[10px] text-q-inkMuted">
-                    {status.tools.length} {isAr ? "أدوات متاحة" : "tools"}
+                    {tools.length} {isAr ? "أدوات متاحة" : "tools"}
                   </span>
                 </div>
                 <select
@@ -238,7 +240,7 @@ export function McpCopilotDrawer() {
                   onChange={(e) => setSelectedTool(e.target.value)}
                   className="q-input w-full font-mono text-xs"
                 >
-                  {status.tools.map((t) => (
+                  {tools.map((t) => (
                     <option key={t.name} value={t.name}>
                       {t.name} — {t.description}
                     </option>
@@ -299,7 +301,7 @@ export function McpCopilotDrawer() {
               <div className="space-y-2">
                 <p className="q-eyebrow">{isAr ? "سجل استدعاءات MCP" : "Recent Tool Calls"}</p>
                 <div className="space-y-1.5">
-                  {status.call_logs.slice(0, 5).map((log, idx) => (
+                  {callLogs.slice(0, 5).map((log, idx) => (
                     <div
                       key={idx}
                       className="flex items-center justify-between rounded-inner border border-q-slate bg-q-canvas/70 px-3 py-2 font-mono text-[11px]"
