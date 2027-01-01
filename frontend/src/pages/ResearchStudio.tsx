@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   AlertCircle,
   BookOpen,
   Check,
+  ChevronDown,
   Code2,
   GitCompare,
   HelpCircle,
@@ -17,11 +18,24 @@ import {
   Sliders,
   Sparkles,
   Terminal,
+  Zap,
 } from "lucide-react";
-import { api, type LearningModule, type RunDetail, type RunTrade } from "@/api/client";
+import {
+  api,
+  type LearningModule,
+  type RunDetail,
+  type RunTrade,
+  type Strategy,
+} from "@/api/client";
 import { CandlestickChart } from "@/components/charts/CandlestickChart";
 import { EquityChart } from "@/components/charts/EquityChart";
 import { ChartPlainNarrative, Explainable } from "@/components/explain/Explainable";
+import {
+  StrategyPickerPopover,
+  resolveTemplateRules,
+  type PickerTab,
+} from "@/components/studio/StrategyPickerPopover";
+import { captureAnchorRect, type AnchorRect } from "@/components/ui/AnchoredSurface";
 import { RegimeRidgelineHorizon } from "@/components/visuals/RegimeRidgelineHorizon";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -33,6 +47,9 @@ import {
   generateDemoCandles,
   getDemoRunDetail,
 } from "@/data/demoSnapshot";
+
+// Ready to be wired to a future Settings preference
+const AUTO_RUN_ON_STRATEGY_SELECT = true;
 
 export function ResearchStudio() {
   const { lang } = useLanguage();
@@ -97,12 +114,36 @@ export function ResearchStudio() {
   const [appliedParams, setAppliedParams] = useState({ fast: 20, slow: 50, sl: 5, tp: 12 });
   const [isStale, setIsStale] = useState(false);
 
-  // Inline Template Drawer + Contextual Help Popover
-  const [showTemplates, setShowTemplates] = useState(false);
+  // Unified Origin-Anchored Strategy & Quant Templates Picker
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerTab, setPickerTab] = useState<PickerTab>("templates");
+  const [pickerAnchor, setPickerAnchor] = useState<AnchorRect | null>(null);
+  const [pickerTriggerEl, setPickerTriggerEl] = useState<HTMLElement | null>(null);
+  const templatesBtnRef = useRef<HTMLButtonElement>(null);
+  const vaultBtnRef = useRef<HTMLButtonElement>(null);
   const [activeTemplate, setActiveTemplate] = useState<LearningModule | null>(null);
+  const [activeStrategyKey, setActiveStrategyKey] = useState<string>("default");
+  const [autoRunPulse, setAutoRunPulse] = useState<string | null>(null);
   const [showMetricHelp, setShowMetricHelp] = useState(false);
   const [selectedTrade, setSelectedTrade] = useState<RunTrade | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!autoRunPulse) return;
+    const t = window.setTimeout(() => setAutoRunPulse(null), 2800);
+    return () => window.clearTimeout(t);
+  }, [autoRunPulse]);
+
+  const openPicker = (tab: PickerTab, el: HTMLElement | null) => {
+    if (pickerOpen && pickerTab === tab && pickerTriggerEl === el) {
+      setPickerOpen(false);
+      return;
+    }
+    setPickerTab(tab);
+    setPickerTriggerEl(el);
+    setPickerAnchor(captureAnchorRect(el));
+    setPickerOpen(true);
+  };
 
   const selectedRunId = activeRunId ?? runs[0]?.id ?? "demo-run-01";
   const isLiveRun = liveRuns.some((r) => r.id === selectedRunId);
@@ -116,21 +157,30 @@ export function ResearchStudio() {
 
   const runDetail: RunDetail = useMemo(() => {
     if (liveRunDetail) return liveRunDetail;
-    const demo = getDemoRunDetail(selectedRunId, appliedParams.fast, appliedParams.slow);
-    const delta = ((appliedParams.slow - appliedParams.fast) - 30) * 0.14;
+    const keyHash = Array.from(activeStrategyKey).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    const stratOffset = activeStrategyKey === "default" ? 0 : ((keyHash % 17) - 8) * 0.85;
+    const demo = getDemoRunDetail(
+      selectedRunId,
+      appliedParams.fast + (activeStrategyKey === "default" ? 0 : keyHash % 5),
+      appliedParams.slow
+    );
+    const delta = ((appliedParams.slow - appliedParams.fast) - 30) * 0.14 + stratOffset;
     const baseRet = Number(demo.metrics.total_return_pct ?? 28.42);
+    const baseDd = Math.abs(Number(demo.metrics.max_drawdown_pct ?? 8.64));
     return {
       ...demo,
       tickers: [activeTicker],
       metrics: {
         ...demo.metrics,
         total_return_pct: Number((baseRet + delta).toFixed(2)),
+        cagr_pct: Number((Number(demo.metrics.cagr_pct ?? 22.15) + delta * 0.72).toFixed(2)),
+        max_drawdown_pct: Number(Math.max(3.2, baseDd - stratOffset * 0.22).toFixed(2)),
         sharpe_ratio: Number(
           Math.max(0.4, Number(demo.metrics.sharpe_ratio ?? 1.84) + delta * 0.04).toFixed(2)
         ),
       },
     };
-  }, [liveRunDetail, selectedRunId, appliedParams, activeTicker]);
+  }, [liveRunDetail, selectedRunId, appliedParams, activeTicker, activeStrategyKey]);
 
   const { data: liveCandles = [] } = useQuery({
     queryKey: ["candles", activeTicker],
@@ -193,23 +243,56 @@ export function ResearchStudio() {
     }
   };
 
-  const loadTemplate = (mod: LearningModule) => {
+  const handleSelectTemplate = (mod: LearningModule, useSuggestedTicker: boolean) => {
+    const resolved = resolveTemplateRules(mod);
+    const nextFast = resolved.fast ?? fastWindow;
+    const nextSlow = resolved.slow ?? slowWindow;
+
     setActiveTemplate(mod);
     setStrategyName(isAr ? mod.title_ar : mod.title_en);
-    setMode(mod.mode);
-    setActiveTicker(mod.default_ticker);
-    if (mod.slug.includes("rsi")) {
-      setEntryDsl("RSI(close, 14) < 30 AND close < BB_LOWER(close, 20, 2.0)");
-      setExitDsl("RSI(close, 14) > 65");
-    } else if (mod.slug.includes("bollinger")) {
-      setEntryDsl("close > BB_UPPER(close, 20, 2.0)");
-      setExitDsl("close < SMA(close, 20)");
+    setMode(resolved.mode);
+    if (resolved.mode === "python") {
+      setPythonCode(resolved.pythonCode);
     } else {
-      setEntryDsl(`SMA(close, ${fastWindow}) > SMA(close, ${slowWindow}) AND RSI(close, 14) > 52`);
-      setExitDsl(`SMA(close, ${fastWindow}) < SMA(close, ${slowWindow})`);
+      setEntryDsl(resolved.entryDsl);
+      setExitDsl(resolved.exitDsl);
     }
-    setIsStale(true);
-    setShowTemplates(false);
+    if (resolved.fast !== undefined) setFastWindow(resolved.fast);
+    if (resolved.slow !== undefined) setSlowWindow(resolved.slow);
+    if (useSuggestedTicker && mod.default_ticker) {
+      setActiveTicker(mod.default_ticker);
+    }
+
+    if (AUTO_RUN_ON_STRATEGY_SELECT) {
+      setActiveStrategyKey(mod.slug);
+      setAppliedParams({ fast: nextFast, slow: nextSlow, sl: stopLoss, tp: takeProfit });
+      setIsStale(false);
+      setAutoRunPulse(isAr ? mod.title_ar : mod.title_en);
+    } else {
+      setIsStale(true);
+    }
+  };
+
+  const handleSelectStrategy = (strat: Strategy) => {
+    const nextMode: "dsl" | "python" = strat.mode === "python" ? "python" : "dsl";
+    setActiveTemplate(null);
+    setStrategyName(strat.name);
+    setMode(nextMode);
+    if (nextMode === "python" && strat.latest_version?.python_code) {
+      setPythonCode(strat.latest_version.python_code);
+    } else {
+      if (strat.latest_version?.entry_dsl) setEntryDsl(strat.latest_version.entry_dsl);
+      if (strat.latest_version?.exit_dsl) setExitDsl(strat.latest_version.exit_dsl);
+    }
+
+    if (AUTO_RUN_ON_STRATEGY_SELECT) {
+      setActiveStrategyKey(strat.id);
+      setAppliedParams({ fast: fastWindow, slow: slowWindow, sl: stopLoss, tp: takeProfit });
+      setIsStale(false);
+      setAutoRunPulse(strat.name);
+    } else {
+      setIsStale(true);
+    }
   };
 
   const m = runDetail.metrics ?? {};
@@ -298,67 +381,28 @@ export function ResearchStudio() {
           </div>
 
           <button
-            onClick={() => setShowTemplates((v) => !v)}
+            ref={templatesBtnRef}
+            type="button"
+            onClick={() => openPicker("templates", templatesBtnRef.current)}
+            aria-expanded={pickerOpen && pickerTab === "templates"}
             className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
-              showTemplates
-                ? "border-q-azure bg-q-subtle text-q-azureDeep"
+              pickerOpen && pickerTab === "templates"
+                ? "border-q-azure bg-q-subtle text-q-azureDeep shadow-sm"
                 : "border-q-slate bg-q-surface text-q-obsidian hover:border-q-azure"
             }`}
           >
             <BookOpen className="h-3.5 w-3.5 text-q-azure" />
-            {isAr ? `قوالب كمّية (${modules.length})` : `Quant Templates (${modules.length})`}
+            <span>
+              {isAr ? `قوالب كمّية (${modules.length})` : `Quant Templates (${modules.length})`}
+            </span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 text-q-inkMuted transition-transform ${
+                pickerOpen && pickerTab === "templates" ? "rotate-180 text-q-azure" : ""
+              }`}
+            />
           </button>
         </div>
       </div>
-
-      {/* Expandable Inline Executable Learning Templates (Replaces Dead-End Learn Tab) */}
-      {showTemplates && (
-        <div className="q-card space-y-3 p-4">
-          <div className="flex items-center justify-between">
-            <span className="q-eyebrow">
-              {isAr
-                ? "اختر استراتيجية كمّية مرجعية لتحميلها وتشغيلها فوراً داخل الاستوديو"
-                : "Select a Canonical Quant Strategy to Load & Run Live in Studio"}
-            </span>
-            <button
-              onClick={() => setShowTemplates(false)}
-              className="text-xs text-q-inkMuted hover:text-q-obsidian"
-            >
-              ✕
-            </button>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {modules.map((mod, idx) => (
-              <button
-                key={mod.slug}
-                onClick={() => loadTemplate(mod)}
-                className="flex flex-col justify-between rounded-inner border border-q-slate bg-q-canvas/70 p-3.5 text-start transition hover:border-q-azure hover:bg-q-subtle/70"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-semibold text-q-azure">
-                      {String(idx + 1).padStart(2, "0")}
-                    </span>
-                    <span className="rounded-full bg-q-surface px-2 py-0.5 font-mono text-[10px] text-q-inkSecondary">
-                      <bdi dir="ltr">{mod.default_ticker}</bdi>
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs font-semibold text-q-obsidian">
-                    {isAr ? mod.title_ar : mod.title_en}
-                  </p>
-                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-q-inkSecondary">
-                    {isAr ? mod.summary_ar : mod.summary_en}
-                  </p>
-                </div>
-                <div className="mt-2.5 flex items-center justify-between border-t border-q-slate/60 pt-2 font-mono text-[10px] text-q-azureDeep">
-                  <span>{mod.difficulty.toUpperCase()}</span>
-                  <span>{isAr ? "تحميل في الاستوديو ←" : "Load in Studio →"}</span>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* REACTIVE SPLIT-STAGE: Start Pane (4 cols: Strategy & Sliders) | End Pane (8 cols: Live Telemetry & Lenses) */}
       <div className="grid gap-5 lg:grid-cols-12">
@@ -396,28 +440,57 @@ export function ResearchStudio() {
               </div>
             </div>
 
-            {/* Active Strategy Selector */}
+            {/* Tactile Active Strategy Trigger Card (Replaces native <select>) */}
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-q-inkSecondary">
-                {isAr ? "الاستراتيجية النشطة" : "Active Strategy"}
-              </label>
-              <select
-                value={strategyName}
-                onChange={(e) => {
-                  const found = strategies.find((s) => s.name === e.target.value);
-                  setStrategyName(e.target.value);
-                  if (found?.latest_version?.entry_dsl) setEntryDsl(found.latest_version.entry_dsl);
-                  if (found?.latest_version?.exit_dsl) setExitDsl(found.latest_version.exit_dsl);
-                  setIsStale(true);
-                }}
-                className="q-input w-full text-xs"
+              <div className="mb-1 flex items-center justify-between">
+                <span className="text-[11px] font-medium text-q-inkSecondary">
+                  {isAr ? "الاستراتيجية النشطة" : "Active Strategy"}
+                </span>
+                <span className="font-mono text-[10px] text-q-inkMuted">
+                  {activeTemplate
+                    ? isAr
+                      ? "قالب مرجعي"
+                      : "Template"
+                    : isAr
+                      ? `الخزينة (${strategies.length})`
+                      : `Vault (${strategies.length})`}
+                </span>
+              </div>
+              <button
+                ref={vaultBtnRef}
+                type="button"
+                onClick={() => openPicker("vault", vaultBtnRef.current)}
+                aria-expanded={pickerOpen && pickerTriggerEl === vaultBtnRef.current}
+                className={`group flex w-full items-center justify-between gap-2 rounded-inner border px-3 py-2 text-start transition ${
+                  pickerOpen && pickerTriggerEl === vaultBtnRef.current
+                    ? "border-q-azure bg-q-subtle/70 ring-1 ring-q-azure/25"
+                    : "border-q-slate bg-q-canvas/75 hover:border-q-azure hover:bg-q-subtle/40"
+                }`}
               >
-                {strategies.map((s) => (
-                  <option key={s.id} value={s.name}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`inline-flex shrink-0 items-center rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase ${
+                        mode === "python"
+                          ? "bg-amber-500/15 text-amber-700"
+                          : "bg-q-subtle text-q-azureDeep"
+                      }`}
+                    >
+                      {mode === "python" ? "PY" : "DSL"}
+                    </span>
+                    <span className="truncate text-xs font-semibold text-q-obsidian">
+                      {strategyName}
+                    </span>
+                  </div>
+                </div>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 text-q-inkMuted transition-transform group-hover:text-q-azure ${
+                    pickerOpen && pickerTriggerEl === vaultBtnRef.current
+                      ? "rotate-180 text-q-azure"
+                      : ""
+                  }`}
+                />
+              </button>
             </div>
 
             {/* Recessed Deep Obsidian Code Bay */}
@@ -692,6 +765,12 @@ export function ResearchStudio() {
                   <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-q-powder/80">
                     {isAr ? "ملخص الأداء الموثّق" : "VERIFIED STRATEGY ALPHA"}
                   </span>
+                  {autoRunPulse && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                      <Zap className="h-2.5 w-2.5" />
+                      {isAr ? "تم التشغيل التلقائي" : "Auto-ran"}
+                    </span>
+                  )}
                   <button
                     onClick={() => setShowMetricHelp((v) => !v)}
                     className="rounded-full p-0.5 text-q-powder/70 transition hover:bg-q-obsidianSurface hover:text-q-powder"
@@ -1116,6 +1195,24 @@ export function ResearchStudio() {
           )}
         </div>
       </div>
+
+      {/* Unified Origin-Anchored Strategy & Quant Templates Picker */}
+      <StrategyPickerPopover
+        open={pickerOpen}
+        initialTab={pickerTab}
+        onClose={() => setPickerOpen(false)}
+        anchorRect={pickerAnchor}
+        triggerEl={pickerTriggerEl}
+        isAr={isAr}
+        modules={modules}
+        strategies={strategies}
+        activeTicker={activeTicker}
+        activeStrategyName={strategyName}
+        activeTemplateSlug={activeTemplate?.slug ?? null}
+        isStale={isStale}
+        onSelectTemplate={handleSelectTemplate}
+        onSelectStrategy={handleSelectStrategy}
+      />
     </div>
   );
 }

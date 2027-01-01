@@ -622,6 +622,9 @@ export interface LearningModule {
   intuition_ar: string;
   pitfalls_en: string;
   pitfalls_ar: string;
+  entry_template?: string;
+  exit_template?: string;
+  python_code?: string;
   params: LearningParamDef[];
 }
 
