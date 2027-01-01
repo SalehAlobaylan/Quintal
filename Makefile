@@ -21,11 +21,11 @@ db-down: ## Stop local Docker PostgreSQL 16
 	docker compose down
 
 stop: ## Stop any lingering processes on ports 3500 and 3501
-	@pids=$$(lsof -ti :3500,:3501 2>/dev/null || true); \
-	if [ -n "$$pids" ]; then \
+	@pids=$$( (lsof -ti tcp:3500 2>/dev/null; lsof -ti tcp:3501 2>/dev/null) | sort -u | tr '\n' ' ' ); \
+	if [ -n "$$(echo $$pids | tr -d ' ')" ]; then \
 		echo "→ Clearing stale Quintal listeners on :3500/:3501 (PIDs: $$pids)"; \
 		kill -9 $$pids 2>/dev/null || true; \
-		sleep 0.4; \
+		sleep 0.5; \
 	fi
 
 migrate: db ## Run Alembic database migrations
