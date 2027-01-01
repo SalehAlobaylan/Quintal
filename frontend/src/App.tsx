@@ -15,6 +15,7 @@ import { QuintalLockup } from "@/components/brand/QuintalMark";
 import { GuidedTourOverlay } from "@/components/explain/GuidedTourOverlay";
 import { PlaybookLauncher } from "@/components/explain/PlaybookLauncher";
 import { CommandPalette } from "@/components/shell/CommandPalette";
+import { CompareTrayDock } from "@/components/shell/CompareTrayDock";
 import { DataIngestDrawer } from "@/components/shell/DataIngestDrawer";
 import { LearnMenu } from "@/components/shell/LearnMenu";
 import { McpCopilotDrawer } from "@/components/shell/McpCopilotDrawer";
@@ -282,7 +283,7 @@ export default function App() {
       )}
 
       {/* Main Luminous Research Stage */}
-      <main data-tour="main-stage" className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 lg:py-6">
+      <main data-tour="main-stage" className="mx-auto max-w-[1440px] px-4 pb-20 pt-5 sm:px-6 lg:pt-6">
         {activeMode === "studio" && <ResearchStudio />}
         {activeMode === "universe" && <UniverseMacro />}
         {activeMode === "vision" && <Vision2030Lab />}
@@ -290,22 +291,8 @@ export default function App() {
         {activeMode === "guide" && <InteractiveSystemGuide />}
       </main>
 
-      {/* Persistent Floating Compare Tray Pill (visible outside Compare mode when >= 1 run pinned) */}
-      {activeMode !== "compare" && compareTray.length > 0 && (
-        <div className="fixed bottom-5 end-5 z-30">
-          <button
-            onClick={() => setActiveMode("compare")}
-            className="flex items-center gap-2.5 rounded-full bg-q-obsidian px-4 py-2.5 text-xs font-semibold text-q-surface shadow-xl ring-1 ring-q-obsidianBorder transition hover:bg-q-azure"
-          >
-            <GitCompare className="h-4 w-4 text-q-powder" />
-            <span>
-              {isAr
-                ? `مقارنة ${compareTray.length} تجارب وإصدار تقرير`
-                : `Compare ${compareTray.length} Runs & Export Brief`}
-            </span>
-          </button>
-        </div>
-      )}
+      {/* Origin-Anchored Floating Compare Tray Dock (non-blocking upward popover) */}
+      <CompareTrayDock />
 
       {/* Global Slide-Over Drawers & Explainability Overlays */}
       <McpCopilotDrawer />
