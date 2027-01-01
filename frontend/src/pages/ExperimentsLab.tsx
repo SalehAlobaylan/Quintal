@@ -334,7 +334,7 @@ export function ExperimentsLab() {
                       <div>
                         <div className="text-slate-400">Max Drawdown</div>
                         <div className="mt-0.5 font-mono text-sm font-semibold text-rose-300 tabular-nums">
-                          -{String(m.max_drawdown_pct ?? 0)}%
+                          -{Math.abs(Number(m.max_drawdown_pct ?? 0)).toFixed(2)}%
                         </div>
                       </div>
                       <div>

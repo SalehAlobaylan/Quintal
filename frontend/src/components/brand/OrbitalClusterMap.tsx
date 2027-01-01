@@ -34,19 +34,20 @@ export function OrbitalClusterMap({
 }: OrbitalClusterMapProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-  // Deterministic radial coordinates around a 760x320 scientific canvas
-  const cx = 360;
-  const cy = 160;
+  // Generous 920x336 scientific canvas with wide horizontal margins so labels never clip
+  const cx = 460;
+  const cy = 162;
   const presets = [
-    { x: 170, y: 98, align: "end" as const, dx: -52 },
-    { x: 560, y: 94, align: "start" as const, dx: 52 },
-    { x: 192, y: 234, align: "end" as const, dx: -44 },
-    { x: 598, y: 184, align: "start" as const, dx: 44 },
-    { x: 486, y: 256, align: "start" as const, dx: 40 },
-    { x: 102, y: 172, align: "end" as const, dx: -36 },
+    { x: 268, y: 92, align: "end" as const, dx: -52 },
+    { x: 646, y: 88, align: "start" as const, dx: 52 },
+    { x: 282, y: 234, align: "end" as const, dx: -48 },
+    { x: 668, y: 186, align: "start" as const, dx: 48 },
+    { x: 562, y: 262, align: "start" as const, dx: 42 },
+    { x: 210, y: 164, align: "end" as const, dx: -42 },
   ];
 
   const visibleNodes = nodes.slice(0, 6);
+  const clipLabel = (s: string, max = 26) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
   return (
     <div className="q-card relative overflow-hidden p-5">
@@ -68,21 +69,21 @@ export function OrbitalClusterMap({
 
       <div className="relative w-full overflow-hidden rounded-inner bg-gradient-to-b from-q-surface to-q-canvas/70">
         <svg
-          viewBox="0 0 760 320"
+          viewBox="0 0 920 336"
           className="h-auto w-full select-none"
           role="img"
           aria-label={title}
         >
           {/* Ambient soft micro-particles (biopharma scientific research DNA) */}
           {[
-            [276, 48, 8],
-            [426, 42, 10],
-            [262, 278, 9],
-            [438, 178, 8],
-            [305, 118, 6],
-            [412, 232, 7],
-            [128, 134, 6],
-            [640, 120, 7],
+            [366, 46, 8],
+            [534, 42, 10],
+            [356, 282, 9],
+            [548, 178, 8],
+            [395, 118, 6],
+            [512, 232, 7],
+            [188, 134, 6],
+            [738, 120, 7],
           ].map(([px, py, pr], i) => (
             <g key={i} opacity={0.55}>
               <circle cx={px} cy={py} r={pr} fill="#D6EAFF" />
@@ -136,7 +137,12 @@ export function OrbitalClusterMap({
 
           {/* Entity Orbital Nodes */}
           {visibleNodes.map((node, idx) => {
-            const pos = presets[idx] ?? { x: 160 + idx * 90, y: 160, align: "start" as const, dx: 40 };
+            const pos = presets[idx] ?? {
+              x: 240 + idx * 90,
+              y: 162,
+              align: "start" as const,
+              dx: 40,
+            };
             const rOuter = 26 + Math.round(node.weight * 18);
             const rMid = Math.round(rOuter * 0.72);
             const rCore = Math.max(7, Math.round(rOuter * 0.28));
@@ -200,7 +206,7 @@ export function OrbitalClusterMap({
                   textAnchor={pos.align}
                   className="fill-q-obsidian text-[11px] font-semibold"
                 >
-                  {node.label}
+                  {clipLabel(node.label)}
                 </text>
                 {(node.sublabel || node.metric) && (
                   <text

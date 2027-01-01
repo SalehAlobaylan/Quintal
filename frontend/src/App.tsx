@@ -167,11 +167,11 @@ export default function App() {
     <div className="min-h-screen text-q-obsidian">
       {/* Airy Frosted Mist Sticky Workbench Header (DESIGN.md §5.1) */}
       <header className="sticky top-0 z-30 border-b border-q-slate/80 bg-q-canvas/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6 lg:flex-nowrap">
           {/* Start Zone: Orbital Q + Bilingual Lockup */}
           <button
             onClick={() => setActiveTab("data")}
-            className="text-start transition opacity-95 hover:opacity-100"
+            className="shrink-0 text-start transition opacity-95 hover:opacity-100"
           >
             <QuintalLockup isAr={isAr} />
           </button>
@@ -187,7 +187,7 @@ export default function App() {
                 <button
                   key={tab.key}
                   onClick={() => setActiveTab(tab.key)}
-                  className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition ${
                     active
                       ? "bg-q-subtle text-q-obsidian shadow-sm"
                       : "text-q-inkSecondary hover:bg-q-canvas hover:text-q-obsidian"
@@ -206,13 +206,13 @@ export default function App() {
           </nav>
 
           {/* End Zone: Obsidian ⌘K Command Pill + Status + Language Switcher */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               onClick={() => setCmdOpen(true)}
-              className="flex items-center gap-2 rounded-full bg-q-obsidian px-3.5 py-2 text-xs font-medium text-q-surface shadow-q-pill transition hover:bg-[#172130]"
+              className="flex items-center gap-1.5 rounded-full bg-q-obsidian px-3 py-1.5 text-xs font-medium text-q-surface shadow-q-pill transition hover:bg-[#172130]"
             >
               <Command className="h-3.5 w-3.5 text-q-powder" />
-              <span className="hidden xl:inline text-q-powder/90">
+              <span className="hidden 2xl:inline text-q-powder/90">
                 {isAr ? "ابحث في الأبحاث..." : "Search Research..."}
               </span>
               <kbd className="rounded bg-q-obsidianSurface px-1.5 py-0.5 font-mono text-[10px] text-q-powder">

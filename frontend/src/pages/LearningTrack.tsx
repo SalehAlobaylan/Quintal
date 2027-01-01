@@ -157,7 +157,7 @@ export function LearningTrack() {
                       >
                         {m.difficulty}
                       </span>
-                      <span className="font-mono text-[10px] text-q-inkMuted">
+                      <span dir="ltr" className="inline-block font-mono text-[10px] text-q-inkMuted">
                         {m.default_ticker}
                       </span>
                     </div>
@@ -344,7 +344,7 @@ export function LearningTrack() {
                         },
                         {
                           lbl: "Max DD",
-                          val: `-${result.metrics.max_drawdown_pct ?? 0}%`,
+                          val: `-${Math.abs(Number(result.metrics.max_drawdown_pct ?? 0)).toFixed(2)}%`,
                           cls: "text-q-negative",
                         },
                         {
