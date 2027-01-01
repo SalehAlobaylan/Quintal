@@ -2,10 +2,17 @@ import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Droplets,
   Gauge,
+  HelpCircle,
+  Scale,
   ShieldAlert,
+  SlidersHorizontal,
+  Sparkles,
   TrendingUp,
+  Zap,
 } from "lucide-react";
 import {
   Area,
@@ -23,10 +30,10 @@ import {
 } from "recharts";
 import { useLanguage } from "@/contexts/LanguageContext";
 
-type DsaPreset = "SAU" | "NOR" | "EUR" | "STRESS";
+type DsaPreset = "SAU" | "RATE_SHOCK" | "EUR" | "NOR";
 type DsaLens = "fanchart" | "snowball" | "rg_matrix";
 
-function localDsaMirror(p: {
+interface DsaPayload {
   initial_debt_gdp: number;
   real_interest_rate_pct: number;
   real_gdp_growth_pct: number;
@@ -35,7 +42,10 @@ function localDsaMirror(p: {
   amortization_rate_pct: number;
   horizon_years: number;
   debt_ceiling_pct: number;
-}) {
+  iterations?: number;
+}
+
+function localDsaMirror(p: DsaPayload) {
   const r = p.real_interest_rate_pct / 100;
   const g = p.real_gdp_growth_pct / 100;
   const amort = p.amortization_rate_pct / 100;
@@ -93,7 +103,10 @@ function localDsaMirror(p: {
     const rS = r + shift / 100;
     let dS = p.initial_debt_gdp;
     for (let y = 0; y < p.horizon_years; y++) {
-      dS = Math.max(0, ((1 + rS) / Math.max(1 + g, 0.2)) * dS - p.primary_balance_gdp + p.stock_flow_adj_gdp);
+      dS = Math.max(
+        0,
+        ((1 + rS) / Math.max(1 + g, 0.2)) * dS - p.primary_balance_gdp + p.stock_flow_adj_gdp
+      );
     }
     return {
       rg_pct: Number((rg + shift).toFixed(2)),
@@ -112,12 +125,16 @@ function localDsaMirror(p: {
       terminal_debt_gdp_baseline: Number(terminal.toFixed(2)),
       terminal_debt_gdp_p90: p90End,
       prob_breach_ceiling_pct: Number(breachProb.toFixed(1)),
-      prob_debt_stabilizes_pct: Number((terminal <= det[det.length - 2] + 0.15 ? 76.0 : 28.0).toFixed(1)),
+      prob_debt_stabilizes_pct: Number(
+        (terminal <= det[det.length - 2] + 0.15 ? 76.0 : 28.0).toFixed(1)
+      ),
       peak_gfn_gdp: Number(peakGfn.toFixed(2)),
       avg_gfn_gdp: Number((sumGfn / p.horizon_years).toFixed(2)),
       liquidity_risk_tier,
       sustainability_flag:
-        breachProb < 25 && terminal <= p.debt_ceiling_pct && peakGfn <= 14 ? "sustainable" : "elevated_risk",
+        breachProb < 25 && terminal <= p.debt_ceiling_pct && peakGfn <= 14
+          ? "sustainable"
+          : "elevated_risk",
     },
     fan_chart,
     decomposition,
@@ -125,20 +142,36 @@ function localDsaMirror(p: {
   };
 }
 
+const DEFAULT_DSA_PAYLOAD: DsaPayload = {
+  initial_debt_gdp: 29.8,
+  real_interest_rate_pct: 3.2,
+  real_gdp_growth_pct: 4.4,
+  primary_balance_gdp: -2.1,
+  stock_flow_adj_gdp: 0.4,
+  amortization_rate_pct: 11.0,
+  horizon_years: 10,
+  debt_ceiling_pct: 50.0,
+  iterations: 1000,
+};
+
 export function DsaLiquidityLab() {
   const { lang } = useLanguage();
   const isAr = lang === "ar";
 
   const [preset, setPreset] = useState<DsaPreset>("SAU");
   const [lens, setLens] = useState<DsaLens>("fanchart");
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showFormula, setShowFormula] = useState(false);
 
-  const [initialDebt, setInitialDebt] = useState(29.8);
-  const [realRate, setRealRate] = useState(3.2);
-  const [realGrowth, setRealGrowth] = useState(4.4);
-  const [primaryBalance, setPrimaryBalance] = useState(-2.1);
-  const [amortRate, setAmortRate] = useState(12.0);
-  const [debtCeiling, setDebtCeiling] = useState(50.0);
-  const [dsaResult, setDsaResult] = useState<any>(null);
+  const [initialDebt, setInitialDebt] = useState(DEFAULT_DSA_PAYLOAD.initial_debt_gdp);
+  const [realRate, setRealRate] = useState(DEFAULT_DSA_PAYLOAD.real_interest_rate_pct);
+  const [realGrowth, setRealGrowth] = useState(DEFAULT_DSA_PAYLOAD.real_gdp_growth_pct);
+  const [primaryBalance, setPrimaryBalance] = useState(DEFAULT_DSA_PAYLOAD.primary_balance_gdp);
+  const [amortRate, setAmortRate] = useState(DEFAULT_DSA_PAYLOAD.amortization_rate_pct);
+  const [debtCeiling, setDebtCeiling] = useState(DEFAULT_DSA_PAYLOAD.debt_ceiling_pct);
+
+  // Synchronous initial state -> zero blank screen even before FastAPI responds
+  const [dsaResult, setDsaResult] = useState<any>(() => localDsaMirror(DEFAULT_DSA_PAYLOAD));
 
   const applyPreset = (key: DsaPreset) => {
     setPreset(key);
@@ -149,13 +182,13 @@ export function DsaLiquidityLab() {
       setPrimaryBalance(-2.1);
       setAmortRate(11.0);
       setDebtCeiling(50.0);
-    } else if (key === "NOR") {
-      setInitialDebt(42.1);
-      setRealRate(1.6);
-      setRealGrowth(2.1);
-      setPrimaryBalance(2.5);
-      setAmortRate(10.0);
-      setDebtCeiling(60.0);
+    } else if (key === "RATE_SHOCK") {
+      setInitialDebt(58.0);
+      setRealRate(5.6);
+      setRealGrowth(1.3);
+      setPrimaryBalance(-3.0);
+      setAmortRate(16.0);
+      setDebtCeiling(75.0);
     } else if (key === "EUR") {
       setInitialDebt(88.2);
       setRealRate(2.8);
@@ -164,18 +197,18 @@ export function DsaLiquidityLab() {
       setAmortRate(13.5);
       setDebtCeiling(95.0);
     } else {
-      setInitialDebt(62.0);
-      setRealRate(5.4);
-      setRealGrowth(1.2);
-      setPrimaryBalance(-3.2);
-      setAmortRate(16.0);
-      setDebtCeiling(75.0);
+      setInitialDebt(42.1);
+      setRealRate(1.6);
+      setRealGrowth(2.1);
+      setPrimaryBalance(2.5);
+      setAmortRate(10.0);
+      setDebtCeiling(60.0);
     }
   };
 
   useEffect(() => {
     let active = true;
-    const payload = {
+    const payload: DsaPayload = {
       initial_debt_gdp: initialDebt,
       real_interest_rate_pct: realRate,
       real_gdp_growth_pct: realGrowth,
@@ -186,6 +219,9 @@ export function DsaLiquidityLab() {
       debt_ceiling_pct: debtCeiling,
       iterations: 1000,
     };
+    // Instant optimistic local update for silky slider responsiveness
+    setDsaResult(localDsaMirror(payload));
+
     fetch("/api/v1/economics/simulate/dsa", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -193,21 +229,22 @@ export function DsaLiquidityLab() {
     })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => {
-        if (active) setDsaResult(d);
+        if (active && d?.summary && Array.isArray(d?.fan_chart)) {
+          setDsaResult(d);
+        }
       })
       .catch(() => {
-        if (active) setDsaResult(localDsaMirror(payload));
+        // Local mirror already active
       });
     return () => {
       active = false;
     };
   }, [initialDebt, realRate, realGrowth, primaryBalance, amortRate, debtCeiling]);
 
-  // Build stacked fan-band series for crisp P10-P90 & P25-P75 shaded bands
   const fanChartData = useMemo(() => {
     if (!dsaResult?.fan_chart) return [];
     return dsaResult.fan_chart.map((row: any) => ({
-      year: `Y+${row.year_offset}`,
+      year: isAr ? `سنة ${row.year_offset}` : `Y+${row.year_offset}`,
       baseline: row.baseline,
       p10: row.p10,
       p50: row.p50,
@@ -217,262 +254,456 @@ export function DsaLiquidityLab() {
       band_25_75: Number(Math.max(0, row.p75 - row.p25).toFixed(2)),
       band_75_90: Number(Math.max(0, row.p90 - row.p75).toFixed(2)),
     }));
-  }, [dsaResult]);
+  }, [dsaResult, isAr]);
 
-  if (!dsaResult) return null;
   const s = dsaResult.summary;
   const isSafe = s.sustainability_flag === "sustainable";
   const rgFavorable = s.r_minus_g_pct <= 0;
+  const breachOutOf1000 = Math.round(s.prob_breach_ceiling_pct * 10);
+
+  // Tug-of-war needle position: 0% (growth dominates) -> 50% (tie) -> 100% (interest dominates)
+  const tugPositionPct = Math.max(8, Math.min(92, 50 + s.r_minus_g_pct * 9));
+
+  const autoStabilizeBudget = () => {
+    const targetPb = Number(
+      Math.max(-8, Math.min(6, s.debt_stabilizing_primary_balance_gdp + 0.4)).toFixed(1)
+    );
+    setPrimaryBalance(targetPb);
+  };
+
+  const scenarios: { id: DsaPreset; titleAr: string; titleEn: string; subAr: string; subEn: string }[] = [
+    {
+      id: "SAU",
+      titleAr: "تمويل مشاريع النمو (السعودية)",
+      titleEn: "Growth Capex (Saudi)",
+      subAr: "دين 30% ونمو أسرع من الفائدة",
+      subEn: "30% debt, growth > rate",
+    },
+    {
+      id: "RATE_SHOCK",
+      titleAr: "صدمة فائدة مفاجئة",
+      titleEn: "Sudden Rate Shock",
+      subAr: "شاهد كرة الثلج تنقلب ضدك",
+      subEn: "Watch snowball flip",
+    },
+    {
+      id: "EUR",
+      titleAr: "فخ الدين المرتفع (اليورو)",
+      titleEn: "High-Debt Trap (Euro)",
+      subAr: "دين 88% مع نمو بطيء",
+      subEn: "88% debt, slow growth",
+    },
+    {
+      id: "NOR",
+      titleAr: "الميزانية الدفاعية (النرويج)",
+      titleEn: "Defensive Surplus (Norway)",
+      subAr: "فوائض تحمي من أي صدمة",
+      subEn: "Surplus buffers shocks",
+    },
+  ];
 
   return (
-    <div className="space-y-4">
-      {/* Top Preset Bar + Plain-Language Verdict */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5 text-xs">
-          {(
-            [
-              ["SAU", isAr ? "السعودية (SAU)" : "Saudi Arabia"],
-              ["NOR", isAr ? "النرويج (NOR)" : "Norway"],
-              ["EUR", isAr ? "منطقة اليورو (EUR)" : "Eurozone"],
-              ["STRESS", isAr ? "سيناريو ضغط حاد" : "Stress Test"],
-            ] as const
-          ).map(([k, lbl]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => applyPreset(k)}
-              className={`rounded-full px-3 py-1.5 font-semibold transition ${
-                preset === k
-                  ? "bg-q-obsidian text-q-surface"
-                  : "border border-q-slate bg-q-canvas text-q-inkSecondary hover:border-q-azure"
+    <div className="space-y-5">
+      {/* 1. STORY HEADER + PLAYABLE SCENARIO CARDS */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div className="text-sm font-bold text-q-obsidian">
+              {isAr
+                ? "أنت وزير المالية اليوم: متى يكون الاقتراض ذكيًا ومتى يصبح فخًا؟"
+                : "You're the Finance Minister: When is borrowing smart vs. a debt trap?"}
+            </div>
+            <p className="mt-0.5 text-xs text-q-inkSecondary">
+              {isAr
+                ? "جرّب سيناريو جاهز بالأسفل، ثم حرّك 3 مفاتيح فقط لترى أثر قرارك على 1,000 مستقبل محتمل للدولة."
+                : "Pick a real-world dilemma below, then adjust just 3 levers to test your decision across 1,000 possible futures."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowFormula((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-q-slate bg-q-canvas px-3 py-1 text-[11px] font-medium text-q-inkSecondary transition hover:border-q-azure hover:text-q-obsidian"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-q-azure" />
+            <span>{isAr ? "كيف يحسبها المحرك؟" : "How the math works"}</span>
+          </button>
+        </div>
+
+        {showFormula && (
+          <div className="rounded-2xl border border-q-powder bg-q-subtle/50 p-3.5 text-xs text-q-obsidian">
+            <div className="font-semibold">
+              {isAr
+                ? "القاعدة الذهبية للديون السيادية (معيار صندوق النقد IMF SRDSF):"
+                : "Core Sovereign Debt Identity (IMF SRDSF):"}
+            </div>
+            <p className="mt-1 leading-relaxed text-q-inkSecondary">
+              {isAr
+                ? "الدين العام لا يرتفع فقط بسبب العجز؛ بل يتأثر بسباق بين الفائدة الحقيقية (r) ونمو الاقتصاد (g). إذا كان النمو أسرع من الفائدة، يتآكل الدين تلقائيًا نسبةً لحجم الاقتصاد. كما نقيس «السيولة السنوية GFN» (الفوائد + الديون المستحقة هذا العام − الفائض الأولي)؛ تجاوزها 14% من الناتج يعني ضغط إعادة تمويل حاد."
+                : "Public debt evolves via the race between real borrowing cost (r) and real GDP growth (g). When g > r, growth naturally erodes the debt ratio. We also track Gross Financing Needs (GFN = interest + maturing debt − primary balance); exceeding 14% of GDP signals sovereign rollover stress."}
+            </p>
+            <div dir="ltr" className="mt-2 rounded-lg bg-q-surface px-3 py-1.5 font-mono text-[11px] text-q-azureDeep">
+              Δd_t = ((r − g) / (1 + g)) · d_(t−1) − pb_t + sfa_t &nbsp;│&nbsp; GFN_t = Interest + Amortization − pb_t
+            </div>
+          </div>
+        )}
+
+        {/* 4 Playable Scenario Cards */}
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {scenarios.map((sc) => {
+            const active = preset === sc.id;
+            return (
+              <button
+                key={sc.id}
+                type="button"
+                onClick={() => applyPreset(sc.id)}
+                className={`rounded-2xl border p-3 text-start transition ${
+                  active
+                    ? "border-q-obsidian bg-q-obsidian text-q-surface shadow-sm"
+                    : "border-q-slate bg-q-canvas/70 text-q-obsidian hover:border-q-azure hover:bg-q-surface"
+                }`}
+              >
+                <div className="text-xs font-bold">{isAr ? sc.titleAr : sc.titleEn}</div>
+                <div
+                  className={`mt-0.5 text-[11px] ${
+                    active ? "text-q-powder" : "text-q-inkSecondary"
+                  }`}
+                >
+                  {isAr ? sc.subAr : sc.subEn}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 2. VISUAL TUG-OF-WAR (GROWTH vs INTEREST) + ACTIONABLE VERDICT */}
+      <div className="grid gap-3 lg:grid-cols-12">
+        {/* Tug-of-war card */}
+        <div className="rounded-2xl border border-q-slate bg-q-surface p-4 lg:col-span-5">
+          <div className="flex items-center justify-between text-xs font-bold text-q-obsidian">
+            <span className="inline-flex items-center gap-1.5">
+              <Scale className="h-3.5 w-3.5 text-q-azure" />
+              {isAr ? "شدّ الحبل: النمو مقابل الفائدة" : "Tug-of-War: Growth vs. Interest"}
+            </span>
+            <span
+              dir="ltr"
+              className={`rounded-full px-2 py-0.5 font-mono text-[10.5px] ${
+                rgFavorable ? "bg-q-positiveBg text-q-positive" : "bg-q-negativeBg text-q-negative"
               }`}
             >
-              {lbl}
-            </button>
-          ))}
-        </div>
-        <span dir="ltr" className="font-mono text-[10.5px] text-q-inkMuted">
-          1,000 Monte Carlo Paths · #{dsaResult.snapshot_hash}
-        </span>
-      </div>
+              r − g = {s.r_minus_g_pct > 0 ? "+" : ""}
+              {s.r_minus_g_pct}%
+            </span>
+          </div>
 
-      {/* Plain-Language Executive Verdict Banner */}
-      <div
-        className={`flex items-start gap-3 rounded-2xl border p-4 text-xs leading-relaxed ${
-          isSafe
-            ? "border-q-positive/30 bg-q-positiveBg/80 text-q-positive"
-            : "border-q-negative/30 bg-q-negativeBg/85 text-q-negative"
-        }`}
-      >
-        {isSafe ? (
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-        ) : (
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-        )}
-        <div className="space-y-0.5">
-          <div className="font-bold">
-            {isSafe
-              ? isAr
-                ? "مسار الدين والسيولة مستدام ضمن هامش الأمان (IMF SRDSF)"
-                : "Debt & Liquidity Trajectory Sustainable (IMF SRDSF Benchmarks)"
-              : isAr
-                ? "تنبيه مخاطر مرتفعة: الدين أو احتياجات التمويل تتجاوز حدود الأمان"
-                : "Elevated Sovereign Risk: Debt Ceiling or GFN Liquidity Threshold Breached"}
+          <div className="mt-3 flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-q-positive">
+              {isAr ? `النمو ${realGrowth.toFixed(1)}%` : `Growth ${realGrowth.toFixed(1)}%`}
+            </span>
+            <span className="font-semibold text-q-negative">
+              {isAr ? `الفائدة ${realRate.toFixed(1)}%` : `Rate ${realRate.toFixed(1)}%`}
+            </span>
           </div>
-          <p className="text-[11.5px] opacity-90">
-            {isAr
-              ? rgFavorable
-                ? `النمو الحقيقي (${realGrowth.toFixed(1)}%) أعلى من الفائدة الحقيقية (${realRate.toFixed(1)}%)، مما يعني أن أثر كرة الثلج (${s.r_minus_g_pct}%) يساعد في تآكل الدين تلقائيًا. تحتاج رصيدًا أوليًا قدره ${s.debt_stabilizing_primary_balance_gdp}% فقط لتثبيت الدين عند مستواه الحالي.`
-                : `الفائدة الحقيقية (${realRate.toFixed(1)}%) تتجاوز النمو (${realGrowth.toFixed(1)}%) بفارق +${s.r_minus_g_pct}%، فيتضخم الدين تلقائيًا ما لم تحقق الحكومة فائضًا أوليًا لا يقل عن +${s.debt_stabilizing_primary_balance_gdp}% من الناتج.`
-              : rgFavorable
-                ? `Real growth (${realGrowth.toFixed(1)}%) exceeds real borrowing cost (${realRate.toFixed(1)}%), so the snowball effect (${s.r_minus_g_pct}%) naturally erodes debt. Stabilizing primary balance is ${s.debt_stabilizing_primary_balance_gdp}% of GDP.`
-                : `Real interest (${realRate.toFixed(1)}%) exceeds growth (${realGrowth.toFixed(1)}%) by +${s.r_minus_g_pct}%. Debt snowballs unless the government runs a primary surplus of at least +${s.debt_stabilizing_primary_balance_gdp}% of GDP.`}
-          </p>
-        </div>
-      </div>
 
-      {/* 4 Crisp KPI Cards */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-q-slate bg-q-surface p-3.5">
-          <div className="text-[11px] font-medium text-q-inkMuted">
-            {isAr ? "فجوة الفائدة والنمو (r − g)" : "Interest–Growth Gap (r − g)"}
+          {/* Tug-of-war visual bar */}
+          <div dir="ltr" className="relative mt-1.5 h-3 w-full overflow-hidden rounded-full bg-gradient-to-r from-[#0E8F63]/25 via-[#E2E8F0] to-[#CF3434]/25">
+            <div className="absolute left-1/2 top-0 h-full w-0.5 bg-q-obsidian/30" />
+            <div
+              className={`absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow transition-all duration-300 ${
+                rgFavorable ? "bg-q-positive" : "bg-q-negative"
+              }`}
+              style={{ left: `${tugPositionPct}%` }}
+            />
           </div>
-          <div
-            dir="ltr"
-            className={`mt-1 font-mono text-xl font-bold tabular-nums ${
-              rgFavorable ? "text-q-positive" : "text-q-negative"
-            }`}
-          >
-            {s.r_minus_g_pct > 0 ? "+" : ""}
-            {s.r_minus_g_pct}%
-          </div>
-          <div className="mt-0.5 text-[10.5px] text-q-inkSecondary">
+
+          <p className="mt-2.5 text-[11px] leading-snug text-q-inkSecondary">
             {rgFavorable
               ? isAr
-                ? "كرة الثلج تعمل لصالحك"
-                : "Favorable snowball"
+                ? "النمو ينتصر حاليًا — حجم الاقتصاد يكبر أسرع من تكلفة الدين، فتتقلص نسبة الدين تلقائيًا."
+                : "Growth is winning — the economy expands faster than interest accrues, eroding debt automatically."
               : isAr
-                ? "كرة الثلج تضخّم الدين"
-                : "Adverse snowball"}
+                ? "الفائدة تنتصر — الدين يتضخم من تلقاء نفسه (كرة ثلج سلبية) ما لم تعوّضه بفائض مالي."
+                : "Interest is winning — debt compounds faster than GDP (adverse snowball) unless offset by a surplus."}
+          </p>
+        </div>
+
+        {/* Verdict + 1-Click Auto-Fix */}
+        <div
+          className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 text-xs lg:col-span-7 ${
+            isSafe
+              ? "border-q-positive/30 bg-q-positiveBg/70 text-q-positive"
+              : "border-q-negative/30 bg-q-negativeBg/80 text-q-negative"
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            {isSafe ? (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : (
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+            )}
+            <div className="space-y-1">
+              <div className="text-sm font-bold">
+                {isSafe
+                  ? isAr
+                    ? "الميزانية في منطقة الأمان — الاقتراض تحت السيطرة"
+                    : "Budget in Safe Zone — Debt & Liquidity Under Control"
+                  : isAr
+                    ? "جرس إنذار: المسار الحالي يعرّض الميزانية لخطر السقف أو السيولة"
+                    : "Warning: Current Path Risks Breaching Debt or Liquidity Limits"}
+              </div>
+              <p className="text-[11.5px] leading-relaxed opacity-95">
+                {isAr
+                  ? `من أصل 1,000 مستقبل اقتصادي محتمَل، سيتجاوز الدين سقف ${debtCeiling}% في ${breachOutOf1000} سيناريو. وتحتاج الدولة سنويًا لاقتراض أو تجديد ${s.peak_gfn_gdp} ريال لكل 100 ريال من الناتج (الحد الحرج 14 ريال).`
+                  : `Across 1,000 simulated futures, debt breaches the ${debtCeiling}% ceiling in ${breachOutOf1000} scenarios. Annual rollover & financing needs peak at ${s.peak_gfn_gdp}% of GDP (IMF stress line: 14%).`}
+              </p>
+            </div>
+          </div>
+
+          {!isSafe && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-q-negative/20 pt-2.5">
+              <span className="text-[11px] font-medium">
+                {isAr
+                  ? `تحتاج رصيدًا أوليًا لا يقل عن ${s.debt_stabilizing_primary_balance_gdp > 0 ? "+" : ""}${s.debt_stabilizing_primary_balance_gdp}% لتثبيت الدين.`
+                  : `Requires a primary balance of at least ${s.debt_stabilizing_primary_balance_gdp > 0 ? "+" : ""}${s.debt_stabilizing_primary_balance_gdp}% to stabilize debt.`}
+              </span>
+              <button
+                type="button"
+                onClick={autoStabilizeBudget}
+                className="inline-flex items-center gap-1.5 rounded-full bg-q-obsidian px-3.5 py-1.5 text-[11px] font-semibold text-q-surface transition hover:bg-q-azureDeep"
+              >
+                <Zap className="h-3.5 w-3.5 text-q-powder" />
+                <span>{isAr ? "أصلح الميزانية تلقائيًا" : "Auto-Stabilize Budget"}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 3. HUMAN-SCALE IMPACT CARDS */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-q-slate bg-q-surface p-3.5">
+          <div className="text-[11px] text-q-inkMuted">
+            {isAr ? "الدين المتوقع بعد 10 سنوات" : "Expected Debt in 10 Years"}
+          </div>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span dir="ltr" className="font-mono text-xl font-bold text-q-obsidian tabular-nums">
+              {s.terminal_debt_gdp_baseline}%
+            </span>
+            <span className="text-[11px] text-q-inkSecondary">
+              {isAr ? `(أسوأ 10%: ${s.terminal_debt_gdp_p90}%)` : `(P90: ${s.terminal_debt_gdp_p90}%)`}
+            </span>
           </div>
         </div>
 
         <div className="rounded-2xl border border-q-slate bg-q-surface p-3.5">
-          <div className="text-[11px] font-medium text-q-inkMuted">
-            {isAr ? "الرصيد الأولي المثبّت (pb*)" : "Stabilizing Primary Bal (pb*)"}
-          </div>
-          <div dir="ltr" className="mt-1 font-mono text-xl font-bold text-q-obsidian tabular-nums">
-            {s.debt_stabilizing_primary_balance_gdp > 0 ? "+" : ""}
-            {s.debt_stabilizing_primary_balance_gdp}%
-          </div>
-          <div className="mt-0.5 text-[10.5px] text-q-inkSecondary">
-            {isAr ? `رصيدك الحالي: ${primaryBalance.toFixed(1)}%` : `Current pb: ${primaryBalance.toFixed(1)}%`}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-q-slate bg-q-surface p-3.5">
-          <div className="text-[11px] font-medium text-q-inkMuted">
-            {isAr ? `احتمال تجاوز سقف ${debtCeiling}%` : `Prob. Breach ${debtCeiling}% Ceiling`}
-          </div>
-          <div
-            dir="ltr"
-            className={`mt-1 font-mono text-xl font-bold tabular-nums ${
-              s.prob_breach_ceiling_pct < 25 ? "text-q-azureDeep" : "text-q-negative"
-            }`}
-          >
-            {s.prob_breach_ceiling_pct}%
-          </div>
-          <div className="mt-0.5 text-[10.5px] text-q-inkSecondary">
-            {isAr ? `أسوأ 10% (P90): ${s.terminal_debt_gdp_p90}%` : `P90 terminal: ${s.terminal_debt_gdp_p90}%`}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-q-slate bg-q-surface p-3.5">
-          <div className="flex items-center justify-between text-[11px] font-medium text-q-inkMuted">
-            <span>{isAr ? "ذروة احتياجات التمويل (GFN)" : "Peak Liquidity Need (GFN)"}</span>
+          <div className="flex items-center justify-between text-[11px] text-q-inkMuted">
+            <span>{isAr ? "فاتورة السيولة السنوية (من كل 100 ريال)" : "Annual Rollover Bill (per 100 GDP)"}</span>
             <Droplets className="h-3.5 w-3.5 text-q-azure" />
           </div>
-          <div
-            dir="ltr"
-            className={`mt-1 font-mono text-xl font-bold tabular-nums ${
-              s.liquidity_risk_tier === "low"
-                ? "text-q-positive"
-                : s.liquidity_risk_tier === "moderate"
-                  ? "text-q-azureDeep"
-                  : "text-q-negative"
-            }`}
-          >
-            {s.peak_gfn_gdp}% <span className="text-xs font-normal text-q-inkMuted">GDP</span>
-          </div>
-          <div className="mt-0.5 text-[10.5px] text-q-inkSecondary">
-            {s.liquidity_risk_tier === "low"
-              ? isAr
-                ? "مخاطر سيولة منخفضة (< 10%)"
-                : "Low liquidity risk (< 10%)"
-              : s.liquidity_risk_tier === "moderate"
+          <div className="mt-1 flex items-baseline gap-2">
+            <span
+              dir="ltr"
+              className={`font-mono text-xl font-bold tabular-nums ${
+                s.liquidity_risk_tier === "low"
+                  ? "text-q-positive"
+                  : s.liquidity_risk_tier === "moderate"
+                    ? "text-q-azureDeep"
+                    : "text-q-negative"
+              }`}
+            >
+              {s.peak_gfn_gdp}
+            </span>
+            <span className="text-[11px] text-q-inkSecondary">
+              {s.peak_gfn_gdp <= 14
                 ? isAr
-                  ? "مخاطر متوسطة (10%–14%)"
-                  : "Moderate risk (10–14%)"
+                  ? "آمن (أقل من 14)"
+                  : "Safe (< 14)"
                 : isAr
-                  ? "مخاطر سيولة عالية (> 14%)"
-                  : "High rollover risk (> 14%)"}
+                  ? "ضغط سيولة (> 14)"
+                  : "Rollover Stress (> 14)"}
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-q-slate bg-q-surface p-3.5">
+          <div className="text-[11px] text-q-inkMuted">
+            {isAr ? "فرصة تجاوز سقف الدين" : "Chance of Breaching Ceiling"}
+          </div>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span
+              dir="ltr"
+              className={`font-mono text-xl font-bold tabular-nums ${
+                s.prob_breach_ceiling_pct < 25 ? "text-q-azureDeep" : "text-q-negative"
+              }`}
+            >
+              {s.prob_breach_ceiling_pct}%
+            </span>
+            <span className="text-[11px] text-q-inkSecondary">
+              {isAr ? `(${breachOutOf1000} من 1,000 مستقبل)` : `(${breachOutOf1000} / 1,000 paths)`}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Main Split: Calm Sliders (4 cols) + 3-Lens Visual Stage (8 cols) */}
+      {/* 4. MAIN SPLIT: 3 SIMPLE LEVERS (+ COLLAPSIBLE EXPERT) + 3-LENS STAGE */}
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="space-y-3 rounded-2xl border border-q-slate bg-q-canvas/70 p-4 text-xs lg:col-span-4">
+        <div className="space-y-4 rounded-2xl border border-q-slate bg-q-canvas/70 p-4 text-xs lg:col-span-4">
           <div className="font-bold text-q-obsidian">
-            {isAr ? "معاملات الدين والسيولة" : "Sovereign Debt & Rollover Inputs"}
+            {isAr ? "3 قرارات بيدك الآن" : "3 Core Levers in Your Hands"}
           </div>
 
-          {[
-            {
-              lbl: isAr ? "الدين العام المبدئي (% من الناتج)" : "Initial Debt (% GDP)",
-              val: initialDebt,
-              set: setInitialDebt,
-              min: 5,
-              max: 140,
-              step: 1,
-              fmt: (v: number) => `${v.toFixed(1)}%`,
-            },
-            {
-              lbl: isAr ? "الفائدة الحقيقية على الدين (r)" : "Real Effective Rate (r)",
-              val: realRate,
-              set: setRealRate,
-              min: -1,
-              max: 9,
-              step: 0.2,
-              fmt: (v: number) => `${v.toFixed(1)}%`,
-            },
-            {
-              lbl: isAr ? "النمو الحقيقي للناتج (g)" : "Real GDP Growth (g)",
-              val: realGrowth,
-              set: setRealGrowth,
-              min: -2,
-              max: 8,
-              step: 0.2,
-              fmt: (v: number) => `${v.toFixed(1)}%`,
-            },
-            {
-              lbl: isAr ? "الرصيد الأولي (% من الناتج)" : "Primary Balance (% GDP)",
-              val: primaryBalance,
-              set: setPrimaryBalance,
-              min: -8,
-              max: 6,
-              step: 0.2,
-              fmt: (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`,
-            },
-            {
-              lbl: isAr ? "نسبة الاستحقاق السنوي (Rollover)" : "Annual Amortization Rate",
-              val: amortRate,
-              set: setAmortRate,
-              min: 5,
-              max: 30,
-              step: 0.5,
-              fmt: (v: number) => `${v.toFixed(1)}%`,
-            },
-            {
-              lbl: isAr ? "سقف الدين المرجعي (% من الناتج)" : "Debt Ceiling Threshold",
-              val: debtCeiling,
-              set: setDebtCeiling,
-              min: 30,
-              max: 130,
-              step: 5,
-              fmt: (v: number) => `${v}%`,
-            },
-          ].map((ctl) => (
-            <div key={ctl.lbl}>
-              <div className="mb-1 flex justify-between text-[11px]">
-                <span className="text-q-inkSecondary">{ctl.lbl}</span>
-                <span dir="ltr" className="font-mono font-bold text-q-obsidian">
-                  {ctl.fmt(ctl.val)}
+          <div className="space-y-3.5">
+            <div>
+              <div className="mb-1 flex justify-between text-[11.5px]">
+                <span className="font-medium text-q-obsidian">
+                  {isAr ? "فائض / عجز الميزانية قبل الفوائد" : "Primary Surplus / Deficit"}
+                </span>
+                <span
+                  dir="ltr"
+                  className={`font-mono font-bold ${
+                    primaryBalance >= 0 ? "text-q-positive" : "text-q-negative"
+                  }`}
+                >
+                  {primaryBalance > 0 ? "+" : ""}
+                  {primaryBalance.toFixed(1)}%
                 </span>
               </div>
               <input
                 dir="ltr"
                 type="range"
-                min={ctl.min}
-                max={ctl.max}
-                step={ctl.step}
-                value={ctl.val}
-                onChange={(e) => ctl.set(Number(e.target.value))}
+                min={-8}
+                max={6}
+                step={0.2}
+                value={primaryBalance}
+                onChange={(e) => setPrimaryBalance(Number(e.target.value))}
                 className="w-full accent-[#2584F5]"
               />
+              <div className="mt-0.5 text-[10px] text-q-inkMuted">
+                {isAr ? "السالب = إنفاق أعلى من الإيرادات (عجز)" : "Negative = spending exceeds revenue"}
+              </div>
             </div>
-          ))}
+
+            <div>
+              <div className="mb-1 flex justify-between text-[11.5px]">
+                <span className="font-medium text-q-obsidian">
+                  {isAr ? "سرعة نمو الاقتصاد الحقيقي (g)" : "Real Economic Growth (g)"}
+                </span>
+                <span dir="ltr" className="font-mono font-bold text-q-positive">
+                  {realGrowth.toFixed(1)}%
+                </span>
+              </div>
+              <input
+                dir="ltr"
+                type="range"
+                min={-2}
+                max={8}
+                step={0.2}
+                value={realGrowth}
+                onChange={(e) => setRealGrowth(Number(e.target.value))}
+                className="w-full accent-[#0E8F63]"
+              />
+            </div>
+
+            <div>
+              <div className="mb-1 flex justify-between text-[11.5px]">
+                <span className="font-medium text-q-obsidian">
+                  {isAr ? "تكلفة الاقتراض الحقيقية (r)" : "Real Borrowing Cost (r)"}
+                </span>
+                <span dir="ltr" className="font-mono font-bold text-q-obsidian">
+                  {realRate.toFixed(1)}%
+                </span>
+              </div>
+              <input
+                dir="ltr"
+                type="range"
+                min={-1}
+                max={9}
+                step={0.2}
+                value={realRate}
+                onChange={(e) => setRealRate(Number(e.target.value))}
+                className="w-full accent-[#0B0F14]"
+              />
+            </div>
+          </div>
+
+          {/* Collapsible Advanced Settings */}
+          <div className="border-t border-q-slate pt-3">
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((v) => !v)}
+              className="flex w-full items-center justify-between text-[11px] font-semibold text-q-inkSecondary hover:text-q-obsidian"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-q-azure" />
+                {isAr ? "إعدادات متقدمة (الدين المبدئي، الاستحقاق، السقف)" : "Advanced (Initial Debt, Rollover, Ceiling)"}
+              </span>
+              {showAdvanced ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </button>
+
+            {showAdvanced && (
+              <div className="mt-3 space-y-3">
+                <div>
+                  <div className="mb-1 flex justify-between text-[11px]">
+                    <span className="text-q-inkSecondary">{isAr ? "الدين المبدئي (% من الناتج)" : "Initial Debt (% GDP)"}</span>
+                    <span dir="ltr" className="font-mono font-bold">{initialDebt.toFixed(1)}%</span>
+                  </div>
+                  <input
+                    dir="ltr"
+                    type="range"
+                    min={5}
+                    max={140}
+                    step={1}
+                    value={initialDebt}
+                    onChange={(e) => setInitialDebt(Number(e.target.value))}
+                    className="w-full accent-[#2584F5]"
+                  />
+                </div>
+                <div>
+                  <div className="mb-1 flex justify-between text-[11px]">
+                    <span className="text-q-inkSecondary">{isAr ? "نسبة الاستحقاق السنوي (Rollover)" : "Annual Maturity Rate"}</span>
+                    <span dir="ltr" className="font-mono font-bold">{amortRate.toFixed(1)}%</span>
+                  </div>
+                  <input
+                    dir="ltr"
+                    type="range"
+                    min={5}
+                    max={30}
+                    step={0.5}
+                    value={amortRate}
+                    onChange={(e) => setAmortRate(Number(e.target.value))}
+                    className="w-full accent-[#2584F5]"
+                  />
+                </div>
+                <div>
+                  <div className="mb-1 flex justify-between text-[11px]">
+                    <span className="text-q-inkSecondary">{isAr ? "سقف الدين المرجعي" : "Debt Ceiling"}</span>
+                    <span dir="ltr" className="font-mono font-bold">{debtCeiling}%</span>
+                  </div>
+                  <input
+                    dir="ltr"
+                    type="range"
+                    min={30}
+                    max={130}
+                    step={5}
+                    value={debtCeiling}
+                    onChange={(e) => setDebtCeiling(Number(e.target.value))}
+                    className="w-full accent-[#CF3434]"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
+        {/* Visual Stage */}
         <div className="space-y-3 rounded-2xl border border-q-slate bg-q-canvas/50 p-4 lg:col-span-8">
-          {/* 3-Lens Segmented Control */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex rounded-full border border-q-slate bg-q-surface p-0.5 text-[11px]">
+            <div className="flex flex-wrap rounded-full border border-q-slate bg-q-surface p-0.5 text-[11px]">
               {(
                 [
-                  ["fanchart", isAr ? "مروحة مونت كارلو (P10–P90)" : "Monte Carlo Fan Chart"],
-                  ["snowball", isAr ? "تفكيك كرة الثلج والسيولة (GFN)" : "Snowball & GFN Liquidity"],
-                  ["rg_matrix", isAr ? "حساسية فجوة (r − g)" : "(r − g) Sensitivity"],
+                  ["fanchart", isAr ? "المستقبل المحتمل (المروحة)" : "Possible Futures (Fan)"],
+                  ["snowball", isAr ? "لماذا يزيد الدين؟ (السيولة)" : "Why Debt Moves (GFN)"],
+                  ["rg_matrix", isAr ? "اختبار «ماذا لو؟»" : "What-If Table"],
                 ] as const
               ).map(([id, lbl]) => (
                 <button
@@ -487,14 +718,17 @@ export function DsaLiquidityLab() {
                 </button>
               ))}
             </div>
+            <span dir="ltr" className="font-mono text-[10px] text-q-inkMuted">
+              #{dsaResult.snapshot_hash}
+            </span>
           </div>
 
           {lens === "fanchart" && (
             <div className="space-y-2">
               <p className="text-[11px] text-q-inkSecondary">
                 {isAr
-                  ? "الشريط الأزرق الفاتح يمثّل نطاق 80% من السيناريوهات (P10–P90)، والشريط الأغمق يمثّل النصف الأوسط (P25–P75)، والخط الأحمر المتقطع هو سقف الدين."
-                  : "Outer shaded band covers 80% of 1,000 correlated (r, g) paths (P10–P90); inner band covers P25–P75; dashed red line is the debt ceiling."}
+                  ? "الخط الأسود هو المسار المتوقع، والظلال الزرقاء تمثل نطاق 80% من الصدمات الاقتصادية المحتملة (أسوأ 10% بالخط الأحمر المتقطع)."
+                  : "Black line = baseline; shaded blue fan = 80% of 1,000 correlated shock paths; dashed red line = your debt ceiling."}
               </p>
               <div dir="ltr" className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -520,7 +754,7 @@ export function DsaLiquidityLab() {
                     <Area type="monotone" dataKey="band_25_75" stackId="fan" stroke="none" fill="#2584F5" fillOpacity={0.28} isAnimationActive={false} />
                     <Area type="monotone" dataKey="band_75_90" stackId="fan" stroke="none" fill="#2584F5" fillOpacity={0.14} isAnimationActive={false} />
                     <Line type="monotone" dataKey="p90" name="P90 (Stress)" stroke="#CF3434" strokeWidth={1.5} strokeDasharray="3 3" dot={false} />
-                    <Line type="monotone" dataKey="p50" name="P50 (Median)" stroke="#2584F5" strokeWidth={2.4} dot={false} />
+                    <Line type="monotone" dataKey="p50" name="P50 (Median)" stroke="#2584F5" strokeWidth={2.3} dot={false} />
                     <Line type="monotone" dataKey="baseline" name="Baseline" stroke="#0B0F14" strokeWidth={2.2} dot={false} />
                     <Line type="monotone" dataKey="p10" name="P10 (Upside)" stroke="#0E8F63" strokeWidth={1.4} strokeDasharray="3 3" dot={false} />
                   </ComposedChart>
@@ -533,8 +767,8 @@ export function DsaLiquidityLab() {
             <div className="space-y-2">
               <p className="text-[11px] text-q-inkSecondary">
                 {isAr
-                  ? "يفكّك التغير السنوي في الدين بين أثر كرة الثلج (r − g) والعجز الأولي، مع خط احتياجات التمويل الإجمالية (GFN) ومعيار السيولة الحرج عند 14%."
-                  : "Decomposes annual debt change into the (r − g) snowball vs. primary deficit, overlaid with Gross Financing Needs (GFN) and the 14% IMF liquidity line."}
+                  ? "الأعمدة تكشف سبب ارتفاع الدين كل سنة (هل هو العجز أم الفائدة؟)، والخط الأحمر يراقب فاتورة السيولة السنوية مقابل خط الخطر 14%."
+                  : "Bars separate annual debt drivers (snowball vs. deficit), while the red line tracks annual liquidity needs (GFN) against the 14% IMF warning line."}
               </p>
               <div dir="ltr" className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -552,8 +786,8 @@ export function DsaLiquidityLab() {
                       label={{ value: "IMF GFN 14%", fill: "#CF3434", fontSize: 10, position: "insideTopRight" }}
                     />
                     <Bar dataKey="snowball_rg" name="Snowball (r-g)" fill="#2584F5" radius={[3, 3, 0, 0]} />
-                    <Bar dataKey="primary_deficit" name="Primary Deficit (-pb)" fill="#0B0F14" radius={[3, 3, 0, 0]} />
-                    <Line type="monotone" dataKey="gfn_gdp" name="GFN (% GDP)" stroke="#CF3434" strokeWidth={2.4} dot={{ r: 2.5 }} />
+                    <Bar dataKey="primary_deficit" name="Primary Deficit" fill="#0B0F14" radius={[3, 3, 0, 0]} />
+                    <Line type="monotone" dataKey="gfn_gdp" name="Liquidity GFN (%)" stroke="#CF3434" strokeWidth={2.4} dot={{ r: 2.5 }} />
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
@@ -561,21 +795,21 @@ export function DsaLiquidityLab() {
           )}
 
           {lens === "rg_matrix" && (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               <p className="text-[11px] text-q-inkSecondary">
                 {isAr
-                  ? "كيف يتغيّر الدين بعد 10 سنوات والرصيد الأولي المطلوب (pb*) إذا ارتفعت الفائدة أو تباطأ النمو؟"
-                  : "How 10-year terminal debt and debt-stabilizing primary balance (pb*) react across shifts in (r − g):"}
+                  ? "اختبار إجهاد فوري: ماذا يحدث لو ارتفعت الفائدة أو تباطأ النمو بمقدار 1% أو 2% أو 3%؟"
+                  : "Instant stress table: what happens to 10-year debt if borrowing costs rise or growth slows by 1–3 percentage points?"}
               </p>
               <div className="overflow-x-auto rounded-xl border border-q-slate bg-q-surface">
                 <table className="w-full text-xs">
                   <thead className="border-b border-q-slate bg-q-canvas/80 text-[11px] text-q-inkSecondary">
                     <tr>
-                      <th className="px-3 py-2 text-start">{isAr ? "صدمة (r − g)" : "(r − g) Shift"}</th>
-                      <th className="px-3 py-2 text-start">{isAr ? "الفجوة الفعلية" : "Resulting r − g"}</th>
-                      <th className="px-3 py-2 text-start">{isAr ? "الرصيد المثبّت pb*" : "Required pb*"}</th>
-                      <th className="px-3 py-2 text-start">{isAr ? "الدين بعد 10 سنوات" : "10Y Terminal Debt"}</th>
-                      <th className="px-3 py-2 text-start">{isAr ? "الحالة" : "Status"}</th>
+                      <th className="px-3 py-2 text-start">{isAr ? "تغيّر الظروف" : "Shock to (r − g)"}</th>
+                      <th className="px-3 py-2 text-start">{isAr ? "الفجوة الجديدة" : "New (r − g)"}</th>
+                      <th className="px-3 py-2 text-start">{isAr ? "الفائض المطلوب للتثبيت" : "Needed Balance"}</th>
+                      <th className="px-3 py-2 text-start">{isAr ? "الدين بعد 10 سنوات" : "10Y Debt"}</th>
+                      <th className="px-3 py-2 text-start">{isAr ? "الحكم" : "Verdict"}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-q-subtle font-mono">
@@ -585,7 +819,13 @@ export function DsaLiquidityLab() {
                       return (
                         <tr key={row.shift_pp} className={isBase ? "bg-q-subtle/60 font-bold" : ""}>
                           <td dir="ltr" className="px-3 py-2">
-                            {row.shift_pp > 0 ? `+${row.shift_pp}%` : `${row.shift_pp}%`}
+                            {row.shift_pp === 0
+                              ? isAr
+                                ? "الوضع الحالي"
+                                : "Current"
+                              : row.shift_pp > 0
+                                ? `+${row.shift_pp}%`
+                                : `${row.shift_pp}%`}
                           </td>
                           <td dir="ltr" className="px-3 py-2">
                             {row.rg_pct > 0 ? `+${row.rg_pct}%` : `${row.rg_pct}%`}
@@ -593,9 +833,7 @@ export function DsaLiquidityLab() {
                           <td dir="ltr" className="px-3 py-2">
                             {row.pb_star_gdp > 0 ? `+${row.pb_star_gdp}%` : `${row.pb_star_gdp}%`}
                           </td>
-                          <td dir="ltr" className="px-3 py-2">
-                            {row.terminal_debt_gdp}%
-                          </td>
+                          <td dir="ltr" className="px-3 py-2">{row.terminal_debt_gdp}%</td>
                           <td className="px-3 py-2">
                             <span
                               className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -621,10 +859,14 @@ export function DsaLiquidityLab() {
   );
 }
 
+/* ============================================================================
+   SOLOW-SWAN: EXPLORABLE "WEALTH PARADOX" STUDIO
+   ============================================================================ */
+
 type SolowPreset = "VISION" | "MATURE" | "OVERSAVE";
 type SolowLens = "golden_rule" | "convergence";
 
-function localSolowMirror(p: {
+interface SolowPayload {
   savings_rate: number;
   alpha: number;
   depreciation: number;
@@ -632,7 +874,9 @@ function localSolowMirror(p: {
   tfp_growth: number;
   initial_k_ratio: number;
   horizon_years: number;
-}) {
+}
+
+function localSolowMirror(p: SolowPayload) {
   const be = p.depreciation + p.labor_growth + p.tfp_growth + p.labor_growth * p.tfp_growth;
   const kStar = Math.pow(p.savings_rate / Math.max(be, 1e-4), 1 / (1 - p.alpha));
   const yStar = Math.pow(kStar, p.alpha);
@@ -686,20 +930,36 @@ function localSolowMirror(p: {
   };
 }
 
+const DEFAULT_SOLOW_PAYLOAD: SolowPayload = {
+  savings_rate: 0.28,
+  alpha: 0.35,
+  depreciation: 0.06,
+  labor_growth: 0.018,
+  tfp_growth: 0.018,
+  initial_k_ratio: 0.6,
+  horizon_years: 50,
+};
+
 export function SolowGrowthLab() {
   const { lang } = useLanguage();
   const isAr = lang === "ar";
 
   const [preset, setPreset] = useState<SolowPreset>("VISION");
   const [lens, setLens] = useState<SolowLens>("golden_rule");
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showFormula, setShowFormula] = useState(false);
 
-  const [savingsRate, setSavingsRate] = useState(0.28);
-  const [alpha, setAlpha] = useState(0.35);
-  const [depreciation, setDepreciation] = useState(0.06);
-  const [laborGrowth, setLaborGrowth] = useState(0.018);
-  const [tfpGrowth, setTfpGrowth] = useState(0.016);
-  const [initialKRatio, setInitialKRatio] = useState(0.6);
-  const [solowResult, setSolowResult] = useState<any>(null);
+  const [savingsRate, setSavingsRate] = useState(DEFAULT_SOLOW_PAYLOAD.savings_rate);
+  const [alpha, setAlpha] = useState(DEFAULT_SOLOW_PAYLOAD.alpha);
+  const [depreciation, setDepreciation] = useState(DEFAULT_SOLOW_PAYLOAD.depreciation);
+  const [laborGrowth, setLaborGrowth] = useState(DEFAULT_SOLOW_PAYLOAD.labor_growth);
+  const [tfpGrowth, setTfpGrowth] = useState(DEFAULT_SOLOW_PAYLOAD.tfp_growth);
+  const [initialKRatio, setInitialKRatio] = useState(DEFAULT_SOLOW_PAYLOAD.initial_k_ratio);
+
+  // Synchronous initial state -> renders immediately on frame 0
+  const [solowResult, setSolowResult] = useState<any>(() =>
+    localSolowMirror(DEFAULT_SOLOW_PAYLOAD)
+  );
 
   const applyPreset = (key: SolowPreset) => {
     setPreset(key);
@@ -718,7 +978,7 @@ export function SolowGrowthLab() {
       setTfpGrowth(0.011);
       setInitialKRatio(0.92);
     } else {
-      setSavingsRate(0.5);
+      setSavingsRate(0.52);
       setAlpha(0.35);
       setDepreciation(0.06);
       setLaborGrowth(0.012);
@@ -729,7 +989,7 @@ export function SolowGrowthLab() {
 
   useEffect(() => {
     let active = true;
-    const payload = {
+    const payload: SolowPayload = {
       savings_rate: savingsRate,
       alpha,
       depreciation,
@@ -738,6 +998,9 @@ export function SolowGrowthLab() {
       initial_k_ratio: initialKRatio,
       horizon_years: 50,
     };
+    // Instant local mirror update
+    setSolowResult(localSolowMirror(payload));
+
     fetch("/api/v1/economics/simulate/solow", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -745,256 +1008,429 @@ export function SolowGrowthLab() {
     })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => {
-        if (active) setSolowResult(d);
+        if (active && d?.summary && Array.isArray(d?.trajectory)) {
+          setSolowResult(d);
+        }
       })
       .catch(() => {
-        if (active) setSolowResult(localSolowMirror(payload));
+        // Local mirror already active
       });
     return () => {
       active = false;
     };
   }, [savingsRate, alpha, depreciation, laborGrowth, tfpGrowth, initialKRatio]);
 
-  if (!solowResult) return null;
   const s = solowResult.summary;
   const inefficient = s.dynamically_inefficient;
   const currentSPct = Math.round(savingsRate * 100);
+  const consumePct = 100 - currentSPct;
   const goldSPct = Math.round(alpha * 100);
+  const welfareEfficiencyPct = Math.min(
+    100,
+    Math.round((s.c_steady_state / Math.max(s.c_golden_rule, 1e-4)) * 100)
+  );
+  const isNearGold = Math.abs(currentSPct - goldSPct) <= 1;
+
+  // Concrete 30-year compounding multiplier from TFP technology growth
+  const tech30YMultiplier = Math.pow(1 + tfpGrowth, 30).toFixed(2);
+
+  const scenarios: { id: SolowPreset; titleAr: string; titleEn: string; subAr: string; subEn: string }[] = [
+    {
+      id: "VISION",
+      titleAr: "دولة تبني مستقبلها (تحوّل استثماري)",
+      titleEn: "Rising Transformer (Vision)",
+      subAr: "استثمار 28% + تقنية صاعدة",
+      subEn: "28% investment + rising tech",
+    },
+    {
+      id: "MATURE",
+      titleAr: "اقتصاد متقدم مستقر",
+      titleEn: "Mature Economy",
+      subAr: "الابتكار هو المحرك الوحيد المتبقي",
+      subEn: "Tech is the only engine left",
+    },
+    {
+      id: "OVERSAVE",
+      titleAr: "فخ البناء المفرط (52% ادخار!)",
+      titleEn: "Over-Building Trap (52%!)",
+      subAr: "مصانع ضخمة لكن معيشة أقل",
+      subEn: "Huge factories, lower living standard",
+    },
+  ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5 text-xs">
-          {(
-            [
-              ["VISION", isAr ? "اقتصاد صاعد (تراكم رأسمالي)" : "Emerging / Catch-Up"],
-              ["MATURE", isAr ? "اقتصاد متقدم مستقر" : "Mature Economy"],
-              ["OVERSAVE", isAr ? "إفراط في الادخار (تجاوز القاعدة الذهبية)" : "Over-Saving (Inefficient)"],
-            ] as const
-          ).map(([k, lbl]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => applyPreset(k)}
-              className={`rounded-full px-3 py-1.5 font-semibold transition ${
-                preset === k
-                  ? "bg-q-obsidian text-q-surface"
-                  : "border border-q-slate bg-q-canvas text-q-inkSecondary hover:border-q-azure"
-              }`}
-            >
-              {lbl}
-            </button>
-          ))}
+    <div className="space-y-5">
+      {/* 1. PARADOX HOOK + 3 SCENARIO CARDS */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div className="text-sm font-bold text-q-obsidian">
+              {isAr
+                ? "لغز الثروة: هل الادخار والاستثمار أكثر يعني حياة أفضل دائمًا؟"
+                : "The Wealth Paradox: Does saving & building more always make people richer?"}
+            </div>
+            <p className="mt-0.5 text-xs text-q-inkSecondary">
+              {isAr
+                ? "الإجابة المفاجئة: لا! جرّب رفع الاستثمار فوق النقطة الذهبية وشاهد كيف ينخفض مستوى معيشة الناس رغم ارتفاع الناتج."
+                : "Surprisingly, no. Push investment past the Golden Rule peak and watch real living standards drop even as GDP rises."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowFormula((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-q-slate bg-q-canvas px-3 py-1 text-[11px] font-medium text-q-inkSecondary transition hover:border-q-azure hover:text-q-obsidian"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-q-azure" />
+            <span>{isAr ? "كيف يحسبها المحرك؟" : "How the math works"}</span>
+          </button>
         </div>
-        <span dir="ltr" className="font-mono text-[10.5px] text-q-inkMuted">
-          Solow-Swan · #{solowResult.snapshot_hash}
-        </span>
+
+        {showFormula && (
+          <div className="rounded-2xl border border-q-powder bg-q-subtle/50 p-3.5 text-xs text-q-obsidian">
+            <div className="font-semibold">
+              {isAr ? "نموذج سولو–سوان والقاعدة الذهبية (Solow-Swan):" : "Solow-Swan & Golden Rule:"}
+            </div>
+            <p className="mt-1 leading-relaxed text-q-inkSecondary">
+              {isAr
+                ? "كل مصنع أو طريق جديد يحتاج صيانة سنوية (إهلاك δ). إذا تجاوز معدل الادخار (s) حصة رأس المال في الدخل (α)، تصبح تكلفة صيانة الأصول أكبر من العائد الجديد الذي تنتجه — فيتقلص ما يتبقى لاستهلاك الناس! أما النمو المستدام للدخل على المدى البعيد فلا يصنعه سوى الابتكار والتقنية (TFP)."
+                : "Every new machine needs ongoing maintenance (depreciation δ). Once savings rate s exceeds capital's income share α, maintaining extra capital costs more than its marginal return (MPK < n + g + δ), shrinking sustainable consumption. Long-run per-capita growth comes purely from productivity (TFP)."}
+            </p>
+            <div dir="ltr" className="mt-2 rounded-lg bg-q-surface px-3 py-1.5 font-mono text-[11px] text-q-azureDeep">
+              k* = (s / (n + g + δ))^(1/(1−α)) &nbsp;│&nbsp; Golden Rule: s_GR = α ⇔ MPK = n + g + δ
+            </div>
+          </div>
+        )}
+
+        <div className="grid gap-2 sm:grid-cols-3">
+          {scenarios.map((sc) => {
+            const active = preset === sc.id;
+            return (
+              <button
+                key={sc.id}
+                type="button"
+                onClick={() => applyPreset(sc.id)}
+                className={`rounded-2xl border p-3 text-start transition ${
+                  active
+                    ? "border-q-obsidian bg-q-obsidian text-q-surface shadow-sm"
+                    : "border-q-slate bg-q-canvas/70 text-q-obsidian hover:border-q-azure hover:bg-q-surface"
+                }`}
+              >
+                <div className="text-xs font-bold">{isAr ? sc.titleAr : sc.titleEn}</div>
+                <div
+                  className={`mt-0.5 text-[11px] ${
+                    active ? "text-q-powder" : "text-q-inkSecondary"
+                  }`}
+                >
+                  {isAr ? sc.subAr : sc.subEn}
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Dynamic Golden Rule Verdict */}
-      <div
-        className={`flex items-start gap-3 rounded-2xl border p-4 text-xs leading-relaxed ${
-          inefficient
-            ? "border-q-negative/30 bg-q-negativeBg/85 text-q-negative"
-            : "border-q-positive/30 bg-q-positiveBg/80 text-q-positive"
-        }`}
-      >
-        {inefficient ? (
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-        ) : (
-          <TrendingUp className="mt-0.5 h-4 w-4 shrink-0" />
-        )}
-        <div className="space-y-0.5">
-          <div className="font-bold">
-            {inefficient
-              ? isAr
-                ? `إفراط في الادخار — كفاءة ديناميكية مفقودة (${currentSPct}% > القاعدة الذهبية ${goldSPct}%)`
-                : `Dynamically Inefficient Over-Saving (${currentSPct}% > Golden Rule ${goldSPct}%)`
-              : isAr
-                ? `منطقة كفؤة ديناميكيًا — دون القاعدة الذهبية (${currentSPct}% ≤ ${goldSPct}%)`
-                : `Dynamically Efficient Region (${currentSPct}% ≤ Golden Rule ${goldSPct}%)`}
+      {/* 2. VISUAL 100-RIYAL SPLIT BAR + LIVE VERDICT & 1-CLICK GOLDEN RULE SNAP */}
+      <div className="grid gap-3 lg:grid-cols-12">
+        {/* 100 Riyal Split */}
+        <div className="rounded-2xl border border-q-slate bg-q-surface p-4 lg:col-span-5">
+          <div className="flex items-center justify-between text-xs font-bold text-q-obsidian">
+            <span>{isAr ? "كيف يُقسّم كل 100 ريال من الدخل؟" : "How Every 100 of Income is Split"}</span>
+            <span dir="ltr" className="font-mono text-[10.5px] text-q-azureDeep">
+              {welfareEfficiencyPct}% {isAr ? "من ذروة المعيشة" : "of Peak Welfare"}
+            </span>
           </div>
-          <p className="text-[11.5px] opacity-90">
+
+          <div dir="ltr" className="mt-3 flex h-4 w-full overflow-hidden rounded-full bg-q-canvas">
+            <div
+              className="bg-q-positive transition-all duration-300"
+              style={{ width: `${consumePct}%` }}
+              title={`Consumption ${consumePct}%`}
+            />
+            <div
+              className={`transition-all duration-300 ${inefficient ? "bg-q-negative" : "bg-q-azure"}`}
+              style={{ width: `${currentSPct}%` }}
+              title={`Investment ${currentSPct}%`}
+            />
+          </div>
+
+          <div className="mt-2 flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-q-positive">
+              {isAr ? `معيشة واستهلاك: ${consumePct} ريال` : `Living / Consumption: ${consumePct}`}
+            </span>
+            <span className={`font-semibold ${inefficient ? "text-q-negative" : "text-q-azureDeep"}`}>
+              {isAr ? `استثمار وبناء: ${currentSPct} ريال` : `Investment: ${currentSPct}`}
+            </span>
+          </div>
+
+          <p className="mt-2 text-[11px] text-q-inkSecondary">
             {isAr
-              ? inefficient
-                ? `العائد الحدي لرأس المال (MPK = ${s.mpk_steady_state_pct}%) أقل من تكلفة صيانة رأس المال (${s.break_even_rate_pct}%). خفض الادخار نحو ${goldSPct}% سيرفع الاستهلاك الدائم من ${s.c_steady_state} إلى ${s.c_golden_rule}.`
-                : `العائد الحدي لرأس المال (MPK = ${s.mpk_steady_state_pct}%) أعلى من معدل الإهلاك والنمو (${s.break_even_rate_pct}%). زيادة الاستثمار نحو ${goldSPct}% ترفع مستوى المعيشة طويل الأمد.`
-              : inefficient
-                ? `Marginal product of capital (MPK ${s.mpk_steady_state_pct}%) is below the break-even investment line (${s.break_even_rate_pct}%). Lowering savings toward ${goldSPct}% raises steady-state consumption from ${s.c_steady_state} to ${s.c_golden_rule}.`
-                : `MPK (${s.mpk_steady_state_pct}%) exceeds the break-even slope (${s.break_even_rate_pct}%). Capital deepening toward ${goldSPct}% raises long-run consumption per effective worker.`}
+              ? `بفضل نمو الإنتاجية التقنية (${(tfpGrowth * 100).toFixed(1)}% سنويًا)، يتضاعف دخل الفرد الحقيقي ${tech30YMultiplier}× خلال 30 عامًا.`
+              : `At ${(tfpGrowth * 100).toFixed(1)}% annual tech growth, real living standards compound ${tech30YMultiplier}× over 30 years.`}
           </p>
         </div>
+
+        {/* Verdict + 1-Click Snap to Golden Rule */}
+        <div
+          className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 text-xs lg:col-span-7 ${
+            inefficient
+              ? "border-q-negative/30 bg-q-negativeBg/80 text-q-negative"
+              : "border-q-positive/30 bg-q-positiveBg/70 text-q-positive"
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            {inefficient ? (
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : (
+              <TrendingUp className="mt-0.5 h-4 w-4 shrink-0" />
+            )}
+            <div className="space-y-1">
+              <div className="text-sm font-bold">
+                {inefficient
+                  ? isAr
+                    ? `توقف! أنت تستثمر أكثر من اللازم (${currentSPct}% > الذهبية ${goldSPct}%)`
+                    : `Over-Investing! (${currentSPct}% > Golden Rule ${goldSPct}%)`
+                  : isNearGold
+                    ? isAr
+                      ? `ممتاز! أنت عند القاعدة الذهبية تمامًا (${goldSPct}%)`
+                      : `Spot On! You're at the Golden Rule Peak (${goldSPct}%)`
+                    : isAr
+                      ? `منطقة صحية — لديك مساحة لزيادة الاستثمار نحو ${goldSPct}%`
+                      : `Healthy Zone — Room to Raise Investment Toward ${goldSPct}%`}
+              </div>
+              <p className="text-[11.5px] leading-relaxed opacity-95">
+                {inefficient
+                  ? isAr
+                    ? `تكلفة صيانة الأصول (${s.break_even_rate_pct}%) أصبحت أعلى من العائد الحدي لرأس المال (${s.mpk_steady_state_pct}%). لو خفضت الاستثمار إلى ${goldSPct}% سيرتفع مستوى معيشة الناس فورًا وإلى الأبد!`
+                    : `Asset maintenance (${s.break_even_rate_pct}%) now exceeds capital's marginal return (${s.mpk_steady_state_pct}%). Lowering investment to ${goldSPct}% raises living standards permanently!`
+                  : isAr
+                    ? `كل ريال يُستثمر الآن يحقق عائدًا (${s.mpk_steady_state_pct}%) أعلى من تكلفة الإهلاك والنمو (${s.break_even_rate_pct}%). يستغرق الاقتصاد ${s.convergence_half_life_years} سنة لإغلاق نصف المسافة نحو التوازن.`
+                    : `Each unit invested earns ${s.mpk_steady_state_pct}% vs. ${s.break_even_rate_pct}% break-even cost. The economy closes half its gap to steady state in ${s.convergence_half_life_years} years.`}
+              </p>
+            </div>
+          </div>
+
+          {!isNearGold && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-current/15 pt-2.5">
+              <span className="text-[11px] font-medium">
+                {isAr
+                  ? `ذروة الاستهلاك الممكنة: ${s.c_golden_rule} (الحالي: ${s.c_steady_state})`
+                  : `Peak sustainable consumption: ${s.c_golden_rule} (current: ${s.c_steady_state})`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSavingsRate(alpha)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-q-obsidian px-3.5 py-1.5 text-[11px] font-semibold text-q-surface transition hover:bg-q-azureDeep"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-q-powder" />
+                <span>
+                  {isAr ? `اضبط على القاعدة الذهبية (${goldSPct}%)` : `Snap to Golden Rule (${goldSPct}%)`}
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* 4 Crisp KPI Cards */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-q-slate bg-q-surface p-3.5">
-          <div className="text-[11px] font-medium text-q-inkMuted">
-            {isAr ? "الاستهلاك المتوازن (c*)" : "Steady Consumption (c*)"}
-          </div>
-          <div dir="ltr" className="mt-1 font-mono text-xl font-bold text-q-obsidian tabular-nums">
-            {s.c_steady_state}
-          </div>
-          <div className="mt-0.5 text-[10.5px] text-q-inkSecondary">
-            {isAr ? `الذروة الذهبية: ${s.c_golden_rule}` : `Golden peak: ${s.c_golden_rule}`}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-q-slate bg-q-surface p-3.5">
-          <div className="text-[11px] font-medium text-q-inkMuted">
-            {isAr ? "القاعدة الذهبية (s_GR = α)" : "Golden Rule Rate (α)"}
-          </div>
-          <div dir="ltr" className="mt-1 font-mono text-xl font-bold text-q-positive tabular-nums">
-            {goldSPct}%
-          </div>
-          <div className="mt-0.5 text-[10.5px] text-q-inkSecondary">
-            {isAr ? `ادخارك الحالي: ${currentSPct}%` : `Current s: ${currentSPct}%`}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-q-slate bg-q-surface p-3.5">
-          <div className="flex items-center justify-between text-[11px] font-medium text-q-inkMuted">
-            <span>{isAr ? "نصف عمر التقارب" : "Convergence Half-Life"}</span>
-            <Gauge className="h-3.5 w-3.5 text-q-azure" />
-          </div>
-          <div dir="ltr" className="mt-1 font-mono text-xl font-bold text-q-azureDeep tabular-nums">
-            {s.convergence_half_life_years} <span className="text-xs font-normal text-q-inkMuted">yrs</span>
-          </div>
-          <div className="mt-0.5 text-[10.5px] text-q-inkSecondary">
-            {isAr ? "لإغلاق 50% من فجوة التوازن" : "To close 50% of gap to k*"}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-q-slate bg-q-surface p-3.5">
-          <div className="text-[11px] font-medium text-q-inkMuted">
-            {isAr ? "MPK مقابل (n + g + δ)" : "MPK vs. Break-Even"}
-          </div>
-          <div
-            dir="ltr"
-            className={`mt-1 font-mono text-xl font-bold tabular-nums ${
-              inefficient ? "text-q-negative" : "text-q-obsidian"
-            }`}
-          >
-            {s.mpk_steady_state_pct}% <span className="text-xs font-normal text-q-inkMuted">/ {s.break_even_rate_pct}%</span>
-          </div>
-          <div className="mt-0.5 text-[10.5px] text-q-inkSecondary">
-            {isAr ? `رأس المال المتوازن k* = ${s.k_steady_state}` : `Steady k* = ${s.k_steady_state}`}
-          </div>
-        </div>
-      </div>
-
-      {/* Main Split: Controls + 2-Lens Charts */}
+      {/* 3. MAIN SPLIT: 3 INTUITIVE LEVERS + 2-LENS STAGE */}
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="space-y-3 rounded-2xl border border-q-slate bg-q-canvas/70 p-4 text-xs lg:col-span-4">
+        <div className="space-y-4 rounded-2xl border border-q-slate bg-q-canvas/70 p-4 text-xs lg:col-span-4">
           <div className="font-bold text-q-obsidian">
-            {isAr ? "معاملات التراكم والنمو" : "Growth & Capital Deepening Inputs"}
+            {isAr ? "3 مفاتيح تصنع ثروة الأمم" : "3 Levers Behind National Wealth"}
           </div>
 
-          {[
-            {
-              lbl: isAr ? "معدل الادخار والاستثمار (s)" : "Savings / Investment Rate (s)",
-              val: savingsRate,
-              set: setSavingsRate,
-              min: 0.08,
-              max: 0.65,
-              step: 0.01,
-              fmt: (v: number) => `${Math.round(v * 100)}%`,
-            },
-            {
-              lbl: isAr ? "حصة رأس المال في الدخل (α)" : "Capital Share (α)",
-              val: alpha,
-              set: setAlpha,
-              min: 0.2,
-              max: 0.55,
-              step: 0.01,
-              fmt: (v: number) => `${Math.round(v * 100)}%`,
-            },
-            {
-              lbl: isAr ? "معدل نمو الإنتاجية (TFP / g_A)" : "TFP Tech Growth (g_A)",
-              val: tfpGrowth,
-              set: setTfpGrowth,
-              min: 0.002,
-              max: 0.04,
-              step: 0.002,
-              fmt: (v: number) => `${(v * 100).toFixed(1)}%`,
-            },
-            {
-              lbl: isAr ? "نمو القوى العاملة (n)" : "Labor Force Growth (n)",
-              val: laborGrowth,
-              set: setLaborGrowth,
-              min: 0.0,
-              max: 0.04,
-              step: 0.002,
-              fmt: (v: number) => `${(v * 100).toFixed(1)}%`,
-            },
-            {
-              lbl: isAr ? "معدل إهلاك رأس المال (δ)" : "Depreciation Rate (δ)",
-              val: depreciation,
-              set: setDepreciation,
-              min: 0.03,
-              max: 0.12,
-              step: 0.005,
-              fmt: (v: number) => `${(v * 100).toFixed(1)}%`,
-            },
-            {
-              lbl: isAr ? "نسبة رأس المال الابتدائي (k₀ / k*)" : "Initial Capital Ratio (k₀/k*)",
-              val: initialKRatio,
-              set: setInitialKRatio,
-              min: 0.2,
-              max: 1.5,
-              step: 0.05,
-              fmt: (v: number) => `${Math.round(v * 100)}%`,
-            },
-          ].map((ctl) => (
-            <div key={ctl.lbl}>
-              <div className="mb-1 flex justify-between text-[11px]">
-                <span className="text-q-inkSecondary">{ctl.lbl}</span>
-                <span dir="ltr" className="font-mono font-bold text-q-obsidian">
-                  {ctl.fmt(ctl.val)}
+          <div className="space-y-3.5">
+            <div>
+              <div className="mb-1 flex justify-between text-[11.5px]">
+                <span className="font-medium text-q-obsidian">
+                  {isAr ? "كم نستثمر من الدخل؟ (الادخار s)" : "Share Invested / Saved (s)"}
+                </span>
+                <span
+                  dir="ltr"
+                  className={`font-mono font-bold ${
+                    inefficient ? "text-q-negative" : "text-q-azureDeep"
+                  }`}
+                >
+                  {currentSPct}%
                 </span>
               </div>
               <input
                 dir="ltr"
                 type="range"
-                min={ctl.min}
-                max={ctl.max}
-                step={ctl.step}
-                value={ctl.val}
-                onChange={(e) => ctl.set(Number(e.target.value))}
+                min={0.08}
+                max={0.65}
+                step={0.01}
+                value={savingsRate}
+                onChange={(e) => setSavingsRate(Number(e.target.value))}
                 className="w-full accent-[#2584F5]"
               />
+              <div className="mt-0.5 flex justify-between text-[10px] text-q-inkMuted">
+                <span>{isAr ? "استهلاك عالٍ" : "Low saving"}</span>
+                <span className="font-semibold text-q-positive">
+                  {isAr ? `الذهبية ${goldSPct}%` : `Golden ${goldSPct}%`}
+                </span>
+                <span>{isAr ? "إفراط بناء" : "Over-build"}</span>
+              </div>
             </div>
-          ))}
+
+            <div>
+              <div className="mb-1 flex justify-between text-[11.5px]">
+                <span className="font-medium text-q-obsidian">
+                  {isAr ? "سرعة الابتكار والتقنية (TFP)" : "Tech & Productivity Growth (TFP)"}
+                </span>
+                <span dir="ltr" className="font-mono font-bold text-q-positive">
+                  {(tfpGrowth * 100).toFixed(1)}%
+                </span>
+              </div>
+              <input
+                dir="ltr"
+                type="range"
+                min={0.002}
+                max={0.04}
+                step={0.002}
+                value={tfpGrowth}
+                onChange={(e) => setTfpGrowth(Number(e.target.value))}
+                className="w-full accent-[#0E8F63]"
+              />
+              <div className="mt-0.5 text-[10px] text-q-inkMuted">
+                {isAr ? "المحرك الوحيد للنمو المستدام بعد التقارب" : "The only engine of permanent per-capita growth"}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1 flex justify-between text-[11.5px]">
+                <span className="font-medium text-q-obsidian">
+                  {isAr ? "اعتماد الاقتصاد على رأس المال (α)" : "Capital Intensity (α)"}
+                </span>
+                <span dir="ltr" className="font-mono font-bold text-q-obsidian">
+                  {goldSPct}%
+                </span>
+              </div>
+              <input
+                dir="ltr"
+                type="range"
+                min={0.2}
+                max={0.55}
+                step={0.01}
+                value={alpha}
+                onChange={(e) => setAlpha(Number(e.target.value))}
+                className="w-full accent-[#0B0F14]"
+              />
+            </div>
+          </div>
+
+          {/* Collapsible Advanced */}
+          <div className="border-t border-q-slate pt-3">
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((v) => !v)}
+              className="flex w-full items-center justify-between text-[11px] font-semibold text-q-inkSecondary hover:text-q-obsidian"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-q-azure" />
+                {isAr ? "إعدادات متقدمة (السكان، الإهلاك، نقطة البداية)" : "Advanced (Labor, Depreciation, Start k₀)"}
+              </span>
+              {showAdvanced ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </button>
+
+            {showAdvanced && (
+              <div className="mt-3 space-y-3">
+                <div>
+                  <div className="mb-1 flex justify-between text-[11px]">
+                    <span className="text-q-inkSecondary">{isAr ? "نمو القوى العاملة (n)" : "Labor Growth (n)"}</span>
+                    <span dir="ltr" className="font-mono font-bold">{(laborGrowth * 100).toFixed(1)}%</span>
+                  </div>
+                  <input
+                    dir="ltr"
+                    type="range"
+                    min={0}
+                    max={0.04}
+                    step={0.002}
+                    value={laborGrowth}
+                    onChange={(e) => setLaborGrowth(Number(e.target.value))}
+                    className="w-full accent-[#2584F5]"
+                  />
+                </div>
+                <div>
+                  <div className="mb-1 flex justify-between text-[11px]">
+                    <span className="text-q-inkSecondary">{isAr ? "إهلاك الأصول السنوي (δ)" : "Depreciation (δ)"}</span>
+                    <span dir="ltr" className="font-mono font-bold">{(depreciation * 100).toFixed(1)}%</span>
+                  </div>
+                  <input
+                    dir="ltr"
+                    type="range"
+                    min={0.03}
+                    max={0.12}
+                    step={0.005}
+                    value={depreciation}
+                    onChange={(e) => setDepreciation(Number(e.target.value))}
+                    className="w-full accent-[#2584F5]"
+                  />
+                </div>
+                <div>
+                  <div className="mb-1 flex justify-between text-[11px]">
+                    <span className="text-q-inkSecondary">{isAr ? "نقطة البداية (k₀ / k*)" : "Initial Capital (k₀/k*)"}</span>
+                    <span dir="ltr" className="font-mono font-bold">{Math.round(initialKRatio * 100)}%</span>
+                  </div>
+                  <input
+                    dir="ltr"
+                    type="range"
+                    min={0.2}
+                    max={1.5}
+                    step={0.05}
+                    value={initialKRatio}
+                    onChange={(e) => setInitialKRatio(Number(e.target.value))}
+                    className="w-full accent-[#2584F5]"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-q-slate bg-q-surface px-3 py-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 text-q-inkSecondary">
+              <Gauge className="h-3.5 w-3.5 text-q-azure" />
+              {isAr ? "نصف عمر التقارب" : "Convergence Half-Life"}
+            </span>
+            <span dir="ltr" className="font-mono font-bold text-q-obsidian">
+              {s.convergence_half_life_years} {isAr ? "سنة" : "yrs"}
+            </span>
+          </div>
         </div>
 
+        {/* Visual Stage */}
         <div className="space-y-3 rounded-2xl border border-q-slate bg-q-canvas/50 p-4 lg:col-span-8">
-          <div className="flex rounded-full border border-q-slate bg-q-surface p-0.5 text-[11px] w-fit">
-            <button
-              type="button"
-              onClick={() => setLens("golden_rule")}
-              className={`rounded-full px-3 py-1 font-medium transition ${
-                lens === "golden_rule" ? "bg-q-obsidian text-q-surface" : "text-q-inkSecondary"
-              }`}
-            >
-              {isAr ? "منحنى القاعدة الذهبية c*(s)" : "Golden Rule Curve c*(s)"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setLens("convergence")}
-              className={`rounded-full px-3 py-1 font-medium transition ${
-                lens === "convergence" ? "bg-q-obsidian text-q-surface" : "text-q-inkSecondary"
-              }`}
-            >
-              {isAr ? "مسار التقارب لـ 50 عامًا" : "50-Year Convergence Path"}
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex rounded-full border border-q-slate bg-q-surface p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setLens("golden_rule")}
+                className={`rounded-full px-3 py-1 font-medium transition ${
+                  lens === "golden_rule" ? "bg-q-obsidian text-q-surface" : "text-q-inkSecondary"
+                }`}
+              >
+                {isAr ? "أين قمة المعيشة؟ (القاعدة الذهبية)" : "Where Living Standards Peak"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLens("convergence")}
+                className={`rounded-full px-3 py-1 font-medium transition ${
+                  lens === "convergence" ? "bg-q-obsidian text-q-surface" : "text-q-inkSecondary"
+                }`}
+              >
+                {isAr ? "رحلة الاقتصاد خلال 50 عامًا" : "50-Year Economic Journey"}
+              </button>
+            </div>
+            <span dir="ltr" className="font-mono text-[10px] text-q-inkMuted">
+              #{solowResult.snapshot_hash}
+            </span>
           </div>
 
           {lens === "golden_rule" && (
             <div className="space-y-2">
               <p className="text-[11px] text-q-inkSecondary">
                 {isAr
-                  ? "قمة المنحنى الأخضر تقع دائمًا عند s = α (القاعدة الذهبية). أي ادخار يتجاوزها يرفع الناتج لكنه يقلّص الاستهلاك الحقيقي."
-                  : "The steady-state consumption curve peaks exactly at s = α (Golden Rule). Saving past the peak raises output but shrinks sustainable consumption."}
+                  ? "المنحنى الأخضر هو «مستوى المعيشة الدائم». لاحظ أنه يصعد حتى القمة الذهبية ثم يهبط — بينما الناتج (المتقطع) يواصل الصعود بلا فائدة للمستهلك!"
+                  : "Green curve = permanent living standard (consumption). Notice it rises to the Golden Rule peak then falls—even while total output (dashed) keeps climbing."}
               </p>
               <div dir="ltr" className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -1002,7 +1438,10 @@ export function SolowGrowthLab() {
                     <CartesianGrid strokeDasharray="3 4" stroke="#CDDCE8" vertical={false} />
                     <XAxis dataKey="savings_rate_pct" tickFormatter={(v) => `${v}%`} tick={{ fontSize: 10 }} />
                     <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip formatter={(v: any, name: string) => [v, name]} labelFormatter={(l) => `Savings s = ${l}%`} />
+                    <Tooltip
+                      formatter={(v: any, name: string) => [v, name]}
+                      labelFormatter={(l) => `Investment Rate s = ${l}%`}
+                    />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
                     <ReferenceLine
                       x={goldSPct}
@@ -1014,11 +1453,16 @@ export function SolowGrowthLab() {
                     <ReferenceLine
                       x={currentSPct}
                       stroke={inefficient ? "#CF3434" : "#2584F5"}
-                      strokeWidth={2}
-                      label={{ value: `Your s=${currentSPct}%`, fill: inefficient ? "#CF3434" : "#2584F5", fontSize: 10, position: "insideBottomRight" }}
+                      strokeWidth={2.2}
+                      label={{
+                        value: `You: ${currentSPct}%`,
+                        fill: inefficient ? "#CF3434" : "#2584F5",
+                        fontSize: 10,
+                        position: "insideBottomRight",
+                      }}
                     />
-                    <Line type="monotone" dataKey="c_steady_state" name="Consumption c*(s)" stroke="#0E8F63" strokeWidth={2.6} dot={false} />
-                    <Line type="monotone" dataKey="y_steady_state" name="Output y*(s)" stroke="#0B0F14" strokeWidth={1.8} strokeDasharray="4 3" dot={false} />
+                    <Line type="monotone" dataKey="c_steady_state" name="Living Standard c*(s)" stroke="#0E8F63" strokeWidth={2.8} dot={false} />
+                    <Line type="monotone" dataKey="y_steady_state" name="Total Output y*(s)" stroke="#0B0F14" strokeWidth={1.8} strokeDasharray="4 3" dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -1029,8 +1473,8 @@ export function SolowGrowthLab() {
             <div className="space-y-2">
               <p className="text-[11px] text-q-inkSecondary">
                 {isAr
-                  ? "تطوّر رأس المال (k) والناتج (y) والاستهلاك (c) لكل عامل فعّال على مدى 50 عامًا نحو حالة التوازن المستقر."
-                  : "Transition of capital (k), output (y), and consumption (c) per effective worker over 50 years toward steady state."}
+                  ? "شاهد كيف ينطلق الاقتصاد بسرعة في السنوات الأولى ثم يتباطأ تدريجيًا مع اقترابه من سقف التوازن (لهذا تنمو الدول الصاعدة أسرع من الناضجة)."
+                  : "Watch how an economy accelerates early then gradually slows as it approaches steady state—explaining why emerging economies grow faster than mature ones."}
               </p>
               <div dir="ltr" className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -1040,10 +1484,15 @@ export function SolowGrowthLab() {
                     <YAxis tick={{ fontSize: 10 }} />
                     <Tooltip />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <ReferenceLine y={s.c_golden_rule} stroke="#0E8F63" strokeDasharray="4 4" label={{ value: "c* Golden", fill: "#0E8F63", fontSize: 10, position: "insideTopRight" }} />
+                    <ReferenceLine
+                      y={s.c_golden_rule}
+                      stroke="#0E8F63"
+                      strokeDasharray="4 4"
+                      label={{ value: "Golden Peak c*", fill: "#0E8F63", fontSize: 10, position: "insideTopRight" }}
+                    />
                     <Line type="monotone" dataKey="k_per_eff_worker" name="Capital k(t)" stroke="#2584F5" strokeWidth={2.2} dot={false} />
                     <Line type="monotone" dataKey="y_per_eff_worker" name="Output y(t)" stroke="#0B0F14" strokeWidth={2.2} dot={false} />
-                    <Line type="monotone" dataKey="c_per_eff_worker" name="Consumption c(t)" stroke="#0E8F63" strokeWidth={2.2} dot={false} />
+                    <Line type="monotone" dataKey="c_per_eff_worker" name="Living Standard c(t)" stroke="#0E8F63" strokeWidth={2.4} dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
