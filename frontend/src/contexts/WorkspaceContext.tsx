@@ -1,10 +1,28 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { AnchorRect } from "@/components/ui/AnchoredSurface";
 
-export type WorkbenchMode = "studio" | "universe" | "compare" | "guide";
+export type WorkbenchMode = "studio" | "universe" | "vision" | "compare" | "guide";
 export type StudioLens = "equity" | "trades" | "robustness" | "macro";
 export type UniverseSubView = "assets" | "macro";
 export type MarketCanvasLens = "orbital" | "rotation" | "mst" | "beeswarm";
+export type EconLabTab =
+  | "dossiers"
+  | "dsa"
+  | "solow"
+  | "mundell"
+  | "nk"
+  | "oil_dsa"
+  | "leontief"
+  | "reconcile";
+
+export interface MacroBridgeContext {
+  entityCode: string;
+  entityNameAr: string;
+  entityNameEn: string;
+  rationaleAr: string;
+  rationaleEn: string;
+  engineId: string;
+}
 
 interface WorkspaceContextValue {
   activeMode: WorkbenchMode;
@@ -13,6 +31,11 @@ interface WorkspaceContextValue {
   setStudioLens: (lens: StudioLens) => void;
   universeSubView: UniverseSubView;
   setUniverseSubView: (view: UniverseSubView) => void;
+  macroLabTab: EconLabTab;
+  setMacroLabTab: (tab: EconLabTab) => void;
+  macroBridgeContext: MacroBridgeContext | null;
+  clearMacroBridgeContext: () => void;
+  openInMacroSimulator: (tab: EconLabTab, context?: MacroBridgeContext | null) => void;
   marketLens: MarketCanvasLens;
   setMarketLens: (lens: MarketCanvasLens) => void;
   activeTicker: string;
@@ -41,6 +64,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [activeMode, setActiveMode] = useState<WorkbenchMode>("studio");
   const [studioLens, setStudioLens] = useState<StudioLens>("equity");
   const [universeSubView, setUniverseSubView] = useState<UniverseSubView>("assets");
+  const [macroLabTab, setMacroLabTab] = useState<EconLabTab>("dossiers");
+  const [macroBridgeContext, setMacroBridgeContext] = useState<MacroBridgeContext | null>(null);
   const [marketLens, setMarketLens] = useState<MarketCanvasLens>("orbital");
   const [activeTicker, setActiveTicker] = useState<string>("2222.SR");
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
@@ -76,9 +101,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const clearCompareTray = () => setCompareTray([]);
 
+  const clearMacroBridgeContext = () => setMacroBridgeContext(null);
+
   const openInStudio = (ticker: string) => {
     setActiveTicker(ticker);
     setActiveMode("studio");
+  };
+
+  const openInMacroSimulator = (tab: EconLabTab, context?: MacroBridgeContext | null) => {
+    setMacroLabTab(tab);
+    setMacroBridgeContext(context ?? null);
+    setUniverseSubView("macro");
+    setActiveMode("universe");
   };
 
   return (
@@ -90,6 +124,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setStudioLens,
         universeSubView,
         setUniverseSubView,
+        macroLabTab,
+        setMacroLabTab,
+        macroBridgeContext,
+        clearMacroBridgeContext,
+        openInMacroSimulator,
         marketLens,
         setMarketLens,
         activeTicker,

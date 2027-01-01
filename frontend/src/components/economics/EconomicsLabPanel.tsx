@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   Building2,
   CheckCircle2,
   Database,
@@ -9,11 +11,13 @@ import {
   FileUp,
   Flame,
   Globe2,
+  Landmark,
   Layers,
   Loader2,
   Scale,
   ShieldCheck,
   TrendingUp,
+  X,
 } from "lucide-react";
 import {
   Area,
@@ -31,22 +35,13 @@ import {
   YAxis,
 } from "recharts";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { type EconLabTab, useWorkspace } from "@/contexts/WorkspaceContext";
 import { DsaLiquidityLab, SolowGrowthLab } from "./DsaSolowStudio";
 import {
   SovereignDossierGrid,
   type DossierRow,
   type UnitMode,
 } from "./SovereignDossierGrid";
-
-type EconLabTab =
-  | "dossiers"
-  | "dsa"
-  | "solow"
-  | "mundell"
-  | "nk"
-  | "oil_dsa"
-  | "leontief"
-  | "reconcile";
 
 // Local mathematical mirror so all 6 labs remain 100% live even when FastAPI is offline
 function localDossiers(unitMode: UnitMode): DossierRow[] {
@@ -256,7 +251,13 @@ function localDossiers(unitMode: UnitMode): DossierRow[] {
 export function EconomicsLabPanel() {
   const { lang } = useLanguage();
   const isAr = lang === "ar";
-  const [tab, setTab] = useState<EconLabTab>("dossiers");
+  const {
+    macroLabTab: tab,
+    setMacroLabTab: setTab,
+    macroBridgeContext,
+    clearMacroBridgeContext,
+    setActiveMode,
+  } = useWorkspace();
   const [engineSource, setEngineSource] = useState<"api" | "local">("local");
 
   // 1. Country Dossiers State
@@ -768,6 +769,16 @@ export function EconomicsLabPanel() {
     { id: "leontief", icon: Layers, ar: "القطاعات IO", en: "Leontief IO" },
   ];
 
+  useEffect(() => {
+    if (macroBridgeContext && tab === "oil_dsa") {
+      setOilCountry("SAU");
+      setOilMbpd(9.2);
+      setNonOilRev(515);
+      setTotalExp(1392);
+      setSwfDrawPct(0.0);
+    }
+  }, [macroBridgeContext, tab]);
+
   const handleJumpFromDossier = (target: "dsa" | "oil_dsa", iso3: string) => {
     if (target === "oil_dsa" && (iso3 === "SAU" || iso3 === "NOR")) {
       switchOilPreset(iso3);
@@ -807,6 +818,51 @@ export function EconomicsLabPanel() {
           {engineSource === "api" ? "FastAPI · SciPy LIVE" : "Local Solver Mirror"}
         </span>
       </div>
+
+      {/* Inline Vision 2030 Entity Bridge Context Banner */}
+      {macroBridgeContext && (
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-q-powder bg-q-subtle/75 px-3.5 py-2.5">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-q-azure/15 text-q-azureDeep">
+              <Landmark className="h-3.5 w-3.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded bg-q-obsidian px-1.5 py-0.5 font-mono text-[10px] font-bold text-q-powder">
+                  <bdi dir="ltr">{macroBridgeContext.entityCode}</bdi>
+                </span>
+                <span className="text-xs font-bold text-q-obsidian">
+                  {isAr ? macroBridgeContext.entityNameAr : macroBridgeContext.entityNameEn}
+                </span>
+                <span className="text-[10.5px] font-medium text-q-azureDeep">
+                  {isAr ? "· جسر محاكاة رؤية 2030" : "· Vision 2030 Bridge"}
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-q-inkSecondary">
+                {isAr ? macroBridgeContext.rationaleAr : macroBridgeContext.rationaleEn}
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setActiveMode("vision")}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-q-azure/50 bg-q-surface px-2.5 py-1 text-[11px] font-semibold text-q-azureDeep transition hover:bg-q-azure hover:text-white"
+            >
+              {isAr ? <ArrowRight className="h-3 w-3" /> : <ArrowLeft className="h-3 w-3" />}
+              <span>{isAr ? "عودة لرؤية 2030" : "Back to Vision 2030"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={clearMacroBridgeContext}
+              className="rounded-lg p-1 text-q-inkMuted transition hover:bg-q-surface hover:text-q-obsidian"
+              title={isAr ? "إخفاء شريط السياق" : "Dismiss context banner"}
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Single-Row Grouped Macro Lab Command Rail (Zero Orphan Wrapping) */}
       <div
