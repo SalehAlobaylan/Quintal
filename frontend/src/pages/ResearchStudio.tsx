@@ -21,6 +21,7 @@ import {
 import { api, type LearningModule, type RunDetail, type RunTrade } from "@/api/client";
 import { CandlestickChart } from "@/components/charts/CandlestickChart";
 import { EquityChart } from "@/components/charts/EquityChart";
+import { RegimeRidgelineHorizon } from "@/components/visuals/RegimeRidgelineHorizon";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import {
@@ -1037,52 +1038,55 @@ export function ResearchStudio() {
             </div>
           )}
 
-          {/* LENS 4: Macro Regime Attribution */}
+          {/* LENS 4: Macro Regime Attribution + Ridgeline & Horizon Instruments */}
           {studioLens === "macro" && (
-            <div className="q-card space-y-4 p-5">
-              <p className="q-eyebrow">
-                {isAr
-                  ? "أداء الاستراتيجية حسب النظام الاقتصادي (ساما / برنت / تقلب تاسي)"
-                  : "Strategy Regime Attribution (SAMA Policy / Brent / TASI Volatility)"}
-              </p>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {[
-                  {
-                    regime: isAr ? "اتجاه صاعد · تقلب منخفض" : "Bull Trend · Low Vol",
-                    share: "44%",
-                    ret: "+18.6%",
-                    sharpe: "2.18",
-                    tone: "text-q-positive",
-                  },
-                  {
-                    regime: isAr ? "تشديد نقدي · برنت > 75$" : "High Rate · Brent > $75",
-                    share: "36%",
-                    ret: "+11.2%",
-                    sharpe: "1.45",
-                    tone: "text-q-azureDeep",
-                  },
-                  {
-                    regime: isAr ? "تقلب مرتفع · سوق عرضي" : "High Vol · Sideways",
-                    share: "20%",
-                    ret: "-1.4%",
-                    sharpe: "-0.22",
-                    tone: "text-q-negative",
-                  },
-                ].map((r) => (
-                  <div
-                    key={r.regime}
-                    className="rounded-inner border border-q-slate bg-q-canvas/70 p-4"
-                  >
-                    <p className="text-xs font-semibold text-q-obsidian">{r.regime}</p>
-                    <p className={`mt-2 font-mono text-2xl font-semibold tabular-nums ${r.tone}`} dir="ltr">
-                      {r.ret}
-                    </p>
-                    <p className="mt-1 font-mono text-[11px] text-q-inkMuted">
-                      {r.share} of bars · Sharpe {r.sharpe}
-                    </p>
-                  </div>
-                ))}
+            <div className="space-y-4">
+              <div className="q-card space-y-4 p-5">
+                <p className="q-eyebrow">
+                  {isAr
+                    ? "أداء الاستراتيجية حسب النظام الاقتصادي (ساما / برنت / تقلب تاسي)"
+                    : "Strategy Regime Attribution (SAMA Policy / Brent / TASI Volatility)"}
+                </p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {[
+                    {
+                      regime: isAr ? "اتجاه صاعد · تقلب منخفض" : "Bull Trend · Low Vol",
+                      share: "44%",
+                      ret: "+18.6%",
+                      sharpe: "2.18",
+                      tone: "text-q-positive",
+                    },
+                    {
+                      regime: isAr ? "تشديد نقدي · برنت > 75$" : "High Rate · Brent > $75",
+                      share: "36%",
+                      ret: "+11.2%",
+                      sharpe: "1.45",
+                      tone: "text-q-azureDeep",
+                    },
+                    {
+                      regime: isAr ? "تقلب مرتفع · سوق عرضي" : "High Vol · Sideways",
+                      share: "20%",
+                      ret: "-1.4%",
+                      sharpe: "-0.22",
+                      tone: "text-q-negative",
+                    },
+                  ].map((r) => (
+                    <div
+                      key={r.regime}
+                      className="rounded-inner border border-q-slate bg-q-canvas/70 p-4"
+                    >
+                      <p className="text-xs font-semibold text-q-obsidian">{r.regime}</p>
+                      <p className={`mt-2 font-mono text-2xl font-semibold tabular-nums ${r.tone}`} dir="ltr">
+                        {r.ret}
+                      </p>
+                      <p className="mt-1 font-mono text-[11px] text-q-inkMuted">
+                        {r.share} of bars · Sharpe {r.sharpe}
+                      </p>
+                    </div>
+                  ))}
+                </div>
               </div>
+              <RegimeRidgelineHorizon isAr={isAr} />
             </div>
           )}
         </div>

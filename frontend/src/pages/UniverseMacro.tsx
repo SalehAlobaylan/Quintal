@@ -18,8 +18,10 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "@/api/client";
-import { OrbitalClusterMap } from "@/components/brand/OrbitalClusterMap";
 import { CandlestickChart } from "@/components/charts/CandlestickChart";
+import { MacroCycleClock } from "@/components/visuals/MacroCycleClock";
+import { MarketUniverseCanvas } from "@/components/visuals/MarketUniverseCanvas";
+import { TadawulVolumeProfile } from "@/components/visuals/TadawulVolumeProfile";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import {
@@ -73,16 +75,7 @@ export function UniverseMacro() {
     return generateDemoCandles(base, 140);
   }, [liveCandles, activeAsset?.ticker]);
 
-  const totalBars = assets.reduce((sum, a) => sum + a.bar_count, 0);
 
-  const orbitalNodes = assets.slice(0, 6).map((a) => ({
-    id: a.ticker,
-    label: `${a.name_en} (${a.ticker})`,
-    sublabel: a.exchange,
-    metric: `${a.bar_count.toLocaleString()} bars`,
-    weight: Math.min(1, Math.max(0.35, a.bar_count / Math.max(1, totalBars / 2))),
-    highlight: a.ticker === activeAsset?.ticker,
-  }));
 
   const macroChartData = useMemo(
     () =>
@@ -159,21 +152,14 @@ export function UniverseMacro() {
 
       {subView === "assets" ? (
         <>
-          {/* Orbital Cluster Map + Deep Obsidian Active Asset Card */}
+          {/* Multi-Lens Market Universe Canvas (Orbital + RRG + MST + Beeswarm + Replay) + Deep Obsidian Card */}
           <div className="grid gap-5 lg:grid-cols-12">
             <div className="lg:col-span-8">
-              <OrbitalClusterMap
-                title={
-                  isAr
-                    ? "عناقيد الأصول والسيولة — الخريطة المدارية"
-                    : "TASI & Cached Asset Clusters — Orbital Coverage Map"
-                }
-                hubLabel={isAr ? "مركز بيانات قنطار" : "Quintal Data Hub"}
-                hubMetric={`${assets.length} ${isAr ? "أصول" : "Assets"} · ${totalBars.toLocaleString()} ${isAr ? "شمعة" : "Bars"}`}
-                nodes={orbitalNodes}
-                selectedId={activeAsset?.ticker}
-                onSelect={(id) => setActiveTicker(id)}
-                badges={["POSTGRESQL 16", "SHA-256 SNAPSHOTS", "TASI PRECISION"]}
+              <MarketUniverseCanvas
+                assets={assets}
+                selectedTicker={activeAsset?.ticker ?? "2222.SR"}
+                onSelectTicker={(id) => setActiveTicker(id)}
+                isAr={isAr}
               />
             </div>
 
@@ -235,9 +221,9 @@ export function UniverseMacro() {
             </div>
           </div>
 
-          {/* Watchlist Table + Live Candlestick Chart */}
+          {/* Watchlist + Live Candlestick + Tadawul-Aware Volume Profile */}
           <div className="grid gap-5 lg:grid-cols-12">
-            <div className="q-card overflow-hidden lg:col-span-5">
+            <div className="q-card overflow-hidden lg:col-span-4">
               <div className="border-b border-q-slate px-5 py-3.5">
                 <span className="q-eyebrow">
                   {isAr ? "قائمة المتابعة المسجلة" : "Registered TASI & Global Watchlist"}
@@ -250,7 +236,7 @@ export function UniverseMacro() {
                     <div
                       key={a.ticker}
                       onClick={() => setActiveTicker(a.ticker)}
-                      className={`flex cursor-pointer items-center justify-between px-5 py-3 text-xs transition ${
+                      className={`flex cursor-pointer items-center justify-between px-4 py-3 text-xs transition ${
                         selected ? "bg-q-subtle" : "hover:bg-q-canvas/70"
                       }`}
                     >
@@ -262,7 +248,7 @@ export function UniverseMacro() {
                           {isAr ? a.name_ar || a.name_en : a.name_en}
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2">
                         <span className="rounded-full bg-q-canvas px-2 py-0.5 font-mono text-[10px] text-q-inkSecondary">
                           {a.bar_count.toLocaleString()}
                         </span>
@@ -282,7 +268,7 @@ export function UniverseMacro() {
               </div>
             </div>
 
-            <div className="q-card space-y-2 p-5 lg:col-span-7">
+            <div className="q-card space-y-2 p-5 lg:col-span-5">
               <div className="flex items-center justify-between">
                 <span className="q-eyebrow">
                   <bdi dir="ltr">{activeAsset?.ticker}</bdi> —{" "}
@@ -292,11 +278,21 @@ export function UniverseMacro() {
               </div>
               <CandlestickChart candles={candles} height={310} />
             </div>
+
+            <div className="lg:col-span-3">
+              <TadawulVolumeProfile
+                candles={candles}
+                ticker={activeAsset?.ticker ?? "2222.SR"}
+                isAr={isAr}
+              />
+            </div>
           </div>
         </>
       ) : (
         /* MACROECONOMICS VIEW */
         <div className="space-y-5">
+          <MacroCycleClock isAr={isAr} />
+
           <div className="grid gap-4 md:grid-cols-3">
             {macroSeries.map((ms) => {
               const active = ms.code === selectedMacroCode;

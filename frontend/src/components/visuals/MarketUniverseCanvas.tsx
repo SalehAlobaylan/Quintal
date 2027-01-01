@@ -1,0 +1,733 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Activity,
+  GitBranch,
+  Orbit,
+  Pause,
+  Play,
+  RotateCcw,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react";
+import type { Asset } from "@/api/client";
+import { OrbitalClusterMap } from "@/components/brand/OrbitalClusterMap";
+
+export type MarketLens = "orbital" | "rotation" | "mst" | "beeswarm";
+type BeeswarmMetric = "return_pct" | "volatility_pct" | "liquidity_ratio";
+
+interface MarketUniverseCanvasProps {
+  assets: Asset[];
+  selectedTicker: string;
+  onSelectTicker: (ticker: string) => void;
+  isAr: boolean;
+}
+
+interface SnapshotPoint {
+  rsRatio: number;
+  rsMomentum: number;
+  returnPct: number;
+  volatilityPct: number;
+  liquidityRatio: number;
+  weight: number;
+}
+
+const REGIME_DATES = [
+  { label: "2021-Q2", tagAr: "تعافي ما بعد الجائحة", tagEn: "Post-COVID Recovery" },
+  { label: "2021-Q4", tagAr: "صعود برنت > 80$", tagEn: "Brent > $80" },
+  { label: "2022-Q2", tagAr: "ذروة تاسي 13,800", tagEn: "TASI Peak 13.8k" },
+  { label: "2022-Q4", tagAr: "تشديد ساما السريع", tagEn: "SAMA Rapid Hikes" },
+  { label: "2023-Q2", tagAr: "استقرار ريبو 5.75%", tagEn: "Repo 5.75% Plateau" },
+  { label: "2023-Q4", tagAr: "تذبذب الطاقة", tagEn: "Energy Volatility" },
+  { label: "2024-Q2", tagAr: "زخم البنوك والاتصالات", tagEn: "Banks & Telecom Rotation" },
+  { label: "2024-Q4", tagAr: "بداية تيسير ساما", tagEn: "SAMA Easing Cycle" },
+  { label: "2025-Q2", tagAr: "سيولة أرامكو والراجحي", tagEn: "Aramco & Al Rajhi Flow" },
+  { label: "2025-Q4", tagAr: "اتساع تداول", tagEn: "Tadawul Breadth Expansion" },
+  { label: "2026-Q1", tagAr: "اللقطة الأحدث", tagEn: "Latest Snapshot" },
+];
+
+function hashTicker(t: string): number {
+  let h = 0;
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 997;
+  return h;
+}
+
+function getAssetSnapshot(ticker: string, timeIdx: number): SnapshotPoint {
+  const seed = hashTicker(ticker);
+  const phase = (seed % 17) * 0.41;
+  const speed = 0.52 + (seed % 5) * 0.07;
+  const angle = phase + timeIdx * speed;
+  const isBenchmark = ticker.includes("TASI");
+
+  const rsRatio = isBenchmark ? 100 : Number((100 + Math.cos(angle) * 4.4).toFixed(2));
+  const rsMomentum = isBenchmark ? 100 : Number((100 + Math.sin(angle) * 3.8).toFixed(2));
+  const returnPct = Number((Math.cos(angle * 0.85) * 7.8 + (isBenchmark ? 1.4 : 0.9)).toFixed(2));
+  const volatilityPct = Number((12.5 + Math.abs(Math.sin(angle * 1.1)) * 14.2).toFixed(1));
+  const liquidityRatio = Number((0.75 + (Math.sin(angle * 0.7 + 1.2) + 1) * 0.92).toFixed(2));
+  const weight = Number((0.42 + (Math.cos(angle * 0.6) + 1) * 0.27).toFixed(2));
+
+  return { rsRatio, rsMomentum, returnPct, volatilityPct, liquidityRatio, weight };
+}
+
+function computePairCorrelation(a: string, b: string, timeIdx: number): number {
+  const sa = hashTicker(a);
+  const sb = hashTicker(b);
+  const sameSectorBoost =
+    (a.includes("2222") && b.includes("2010")) || (a.includes("1120") && b.includes("TASI"))
+      ? 0.28
+      : 0;
+  const base = 0.48 + sameSectorBoost + Math.sin((sa + sb) * 0.13 + timeIdx * 0.35) * 0.24;
+  return Number(Math.max(0.18, Math.min(0.94, base)).toFixed(2));
+}
+
+export function MarketUniverseCanvas({
+  assets,
+  selectedTicker,
+  onSelectTicker,
+  isAr,
+}: MarketUniverseCanvasProps) {
+  const [lens, setLens] = useState<MarketLens>("orbital");
+  const [timeIdx, setTimeIdx] = useState(REGIME_DATES.length - 1);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [corrThreshold, setCorrThreshold] = useState(0.45);
+  const [beeswarmMetric, setBeeswarmMetric] = useState<BeeswarmMetric>("return_pct");
+  const [hoveredTicker, setHoveredTicker] = useState<string | null>(null);
+
+  const isReplay = timeIdx < REGIME_DATES.length - 1;
+  const activeRegime = REGIME_DATES[timeIdx];
+  const visibleAssets = useMemo(() => assets.slice(0, 6), [assets]);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    const timer = window.setInterval(() => {
+      setTimeIdx((prev) => {
+        if (prev >= REGIME_DATES.length - 1) {
+          setIsPlaying(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 950);
+    return () => window.clearInterval(timer);
+  }, [isPlaying]);
+
+  const totalBars = visibleAssets.reduce((sum, a) => sum + a.bar_count, 0);
+
+  // Orbital lens nodes dynamically scaled by time-scrubber liquidity weight
+  const orbitalNodes = useMemo(
+    () =>
+      visibleAssets.map((a) => {
+        const snap = getAssetSnapshot(a.ticker, timeIdx);
+        return {
+          id: a.ticker,
+          label: `${a.name_en} (${a.ticker})`,
+          sublabel: a.exchange,
+          metric: isReplay
+            ? `${snap.returnPct >= 0 ? "+" : ""}${snap.returnPct}% · ${snap.liquidityRatio}x Vol`
+            : `${a.bar_count.toLocaleString()} bars`,
+          weight: isReplay
+            ? snap.weight
+            : Math.min(1, Math.max(0.35, a.bar_count / Math.max(1, totalBars / 2))),
+          highlight: a.ticker === selectedTicker,
+        };
+      }),
+    [visibleAssets, timeIdx, isReplay, totalBars, selectedTicker]
+  );
+
+  // MST Prim's Algorithm over correlation distance d = sqrt(2 * (1 - rho))
+  const mstGraph = useMemo(() => {
+    const n = visibleAssets.length;
+    if (n === 0) return { nodes: [], edges: [] };
+    const coords = [
+      { x: 460, y: 158 },
+      { x: 255, y: 92 },
+      { x: 670, y: 96 },
+      { x: 245, y: 236 },
+      { x: 665, y: 234 },
+      { x: 460, y: 282 },
+    ];
+    const inTree = new Set<number>([0]);
+    const edges: { from: number; to: number; rho: number; dist: number }[] = [];
+
+    while (inTree.size < n) {
+      let best: { from: number; to: number; rho: number; dist: number } | null = null;
+      for (const u of inTree) {
+        for (let v = 0; v < n; v++) {
+          if (inTree.has(v)) continue;
+          const rho = computePairCorrelation(visibleAssets[u].ticker, visibleAssets[v].ticker, timeIdx);
+          const dist = Math.sqrt(2 * (1 - rho));
+          if (!best || dist < best.dist) best = { from: u, to: v, rho, dist };
+        }
+      }
+      if (!best) break;
+      inTree.add(best.to);
+      edges.push(best);
+    }
+
+    const nodes = visibleAssets.map((a, idx) => ({
+      asset: a,
+      x: coords[idx]?.x ?? 460,
+      y: coords[idx]?.y ?? 160,
+      snap: getAssetSnapshot(a.ticker, timeIdx),
+    }));
+    return { nodes, edges };
+  }, [visibleAssets, timeIdx]);
+
+  // Beeswarm exact perpendicular dodging (never distorts quantitative X)
+  const beeswarmLayout = useMemo(() => {
+    const items = visibleAssets.map((a) => {
+      const snap = getAssetSnapshot(a.ticker, timeIdx);
+      const val =
+        beeswarmMetric === "return_pct"
+          ? snap.returnPct
+          : beeswarmMetric === "volatility_pct"
+            ? snap.volatilityPct
+            : snap.liquidityRatio;
+      const r = Math.round(14 + Math.sqrt(snap.liquidityRatio) * 11); // scaleSqrt -> area proportional
+      return { asset: a, snap, val, r };
+    });
+    const vals = items.map((d) => d.val);
+    const minVal =
+      beeswarmMetric === "return_pct"
+        ? Math.min(-8, Math.floor(Math.min(...vals) - 1))
+        : Math.max(0, Math.floor(Math.min(...vals) * 0.8));
+    const maxVal =
+      beeswarmMetric === "return_pct"
+        ? Math.max(8, Math.ceil(Math.max(...vals) + 1))
+        : Math.ceil(Math.max(...vals) * 1.15);
+    const xScale = (v: number) => 95 + ((v - minVal) / Math.max(0.01, maxVal - minVal)) * 730;
+
+    const placed: Array<(typeof items)[number] & { x: number; y: number }> = [];
+    const sorted = [...items].sort((a, b) => a.val - b.val);
+    for (const item of sorted) {
+      const x = xScale(item.val);
+      let y = 162;
+      const offsets = [0, -34, 34, -68, 68, -100, 100];
+      for (const dy of offsets) {
+        const candY = 162 + dy;
+        const collides = placed.some(
+          (p) => Math.hypot(p.x - x, p.y - candY) < p.r + item.r + 10
+        );
+        if (!collides) {
+          y = candY;
+          break;
+        }
+      }
+      placed.push({ ...item, x, y });
+    }
+    const sortedVals = [...vals].sort((a, b) => a - b);
+    const median = sortedVals[Math.floor(sortedVals.length / 2)] ?? 0;
+    return { placed, minVal, maxVal, xScale, median };
+  }, [visibleAssets, timeIdx, beeswarmMetric]);
+
+  const lensTabs: { id: MarketLens; labelAr: string; labelEn: string; icon: typeof Orbit }[] = [
+    { id: "orbital", labelAr: "عناقيد مدارية", labelEn: "Orbital Clusters", icon: Orbit },
+    { id: "rotation", labelAr: "الدوران النسبي", labelEn: "Relative Rotation", icon: Sparkles },
+    { id: "mst", labelAr: "شبكة الارتباط MST", labelEn: "MST Correlation", icon: GitBranch },
+    { id: "beeswarm", labelAr: "انتشار السيولة", labelEn: "Beeswarm Breadth", icon: Activity },
+  ];
+
+  return (
+    <div className="space-y-3">
+      {/* Multi-Lens Segmented Control + Replay Watermark */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1 rounded-full border border-q-slate bg-q-surface p-1 shadow-q-pill">
+          {lensTabs.map((t) => {
+            const Icon = t.icon;
+            const active = lens === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setLens(t.id)}
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  active
+                    ? "bg-q-obsidian text-q-surface shadow-sm"
+                    : "text-q-inkSecondary hover:bg-q-subtle hover:text-q-obsidian"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{isAr ? t.labelAr : t.labelEn}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {isReplay && (
+          <div className="flex items-center gap-2 rounded-full border border-q-warning/40 bg-q-warningBg px-3 py-1 font-mono text-[11px] font-semibold text-q-warning">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-q-warning" />
+            <bdi dir="ltr">REPLAY · {activeRegime.label}</bdi>
+            <button
+              onClick={() => {
+                setIsPlaying(false);
+                setTimeIdx(REGIME_DATES.length - 1);
+              }}
+              className="ms-1 inline-flex items-center gap-1 rounded-full bg-q-obsidian px-2 py-0.5 text-[10px] text-q-surface hover:bg-q-azure"
+            >
+              <RotateCcw className="h-2.5 w-2.5" />
+              {isAr ? "الأحدث" : "Latest"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* LENS 1: SIGNATURE ORBITAL LIQUIDITY CLUSTER MAP (PRESERVED!) */}
+      {lens === "orbital" && (
+        <OrbitalClusterMap
+          title={
+            isAr
+              ? "عناقيد الأصول والسيولة — الخريطة المدارية"
+              : "TASI & Cached Asset Clusters — Orbital Coverage Map"
+          }
+          hubLabel={isAr ? "مركز بيانات قنطار" : "Quintal Data Hub"}
+          hubMetric={`${visibleAssets.length} ${isAr ? "أصول" : "Assets"} · ${totalBars.toLocaleString()} ${isAr ? "شمعة" : "Bars"}`}
+          nodes={orbitalNodes}
+          selectedId={selectedTicker}
+          onSelect={onSelectTicker}
+          badges={["POSTGRESQL 16", "SHA-256 SNAPSHOTS", "TASI PRECISION"]}
+        />
+      )}
+
+      {/* LENS 2: RELATIVE ROTATION PHASE MAP (Comet Trails vs TASI) */}
+      {lens === "rotation" && (
+        <div className="q-card relative overflow-hidden p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="q-eyebrow">
+              {isAr
+                ? "خريطة الدوران النسبي ضد مؤشر تاسي (ذيول 6 فترات)"
+                : "RELATIVE ROTATION PHASE MAP VS ^TASI.SR (6-PERIOD TRAILS)"}
+            </span>
+            <span className="rounded-full border border-q-slate bg-q-canvas px-2.5 py-0.5 font-mono text-[10px] text-q-inkSecondary">
+              CENTER (100, 100) · CLOCKWISE MOMENTUM
+            </span>
+          </div>
+
+          <div dir="ltr" className="relative w-full overflow-hidden rounded-inner bg-q-canvas/60">
+            <svg style={{ direction: "ltr" }} viewBox="0 0 920 336" className="h-auto w-full select-none">
+              {/* 4 Scientific Quadrant Washes */}
+              <rect x="64" y="24" width="396" height="140" fill="#EAF4FF" opacity="0.55" />
+              <rect x="460" y="24" width="396" height="140" fill="#D8F3E8" opacity="0.45" />
+              <rect x="64" y="164" width="396" height="140" fill="#FCE8E8" opacity="0.45" />
+              <rect x="460" y="164" width="396" height="140" fill="#FEF3C7" opacity="0.4" />
+
+              {/* Crosshair centered at (100, 100) */}
+              <line x1="460" y1="24" x2="460" y2="304" stroke="#0B0F14" strokeWidth="1.2" strokeDasharray="4 4" opacity="0.45" />
+              <line x1="64" y1="164" x2="856" y2="164" stroke="#0B0F14" strokeWidth="1.2" strokeDasharray="4 4" opacity="0.45" />
+
+              {/* Quadrant Labels (Bilingual) */}
+              <text x="80" y="44" className="fill-q-azureDeep text-[11px] font-semibold">
+                {isAr ? "يتحسّن · Improving (-/+)" : "IMPROVING (-/+)"}
+              </text>
+              <text x="840" y="44" textAnchor="end" className="fill-q-positive text-[11px] font-semibold">
+                {isAr ? "قيادي · Leading (+/+)" : "LEADING (+/+)"}
+              </text>
+              <text x="80" y="294" className="fill-q-negative text-[11px] font-semibold">
+                {isAr ? "متأخر · Lagging (-/-)" : "LAGGING (-/-)"}
+              </text>
+              <text x="840" y="294" textAnchor="end" className="fill-q-warning text-[11px] font-semibold">
+                {isAr ? "يضعف · Weakening (+/-)" : "WEAKENING (+/-)"}
+              </text>
+
+              {/* Axis Titles */}
+              <text x="460" y="324" textAnchor="middle" className="fill-q-inkMuted font-mono text-[10px]">
+                RS-Ratio vs ^TASI.SR →
+              </text>
+              <text
+                x="24"
+                y="164"
+                textAnchor="middle"
+                transform="rotate(-90 24 164)"
+                className="fill-q-inkMuted font-mono text-[10px]"
+              >
+                RS-Momentum →
+              </text>
+
+              {/* Asset Comet Trails */}
+              {visibleAssets
+                .filter((a) => !a.ticker.includes("TASI"))
+                .map((asset) => {
+                  const trailLen = 6;
+                  const pts = Array.from({ length: trailLen }, (_, k) => {
+                    const t = Math.max(0, timeIdx - (trailLen - 1 - k));
+                    const s = getAssetSnapshot(asset.ticker, t);
+                    const x = 460 + (s.rsRatio - 100) * 68;
+                    const y = 164 - (s.rsMomentum - 100) * 30;
+                    return { x, y, s };
+                  });
+                  const head = pts[pts.length - 1];
+                  const isSel = asset.ticker === selectedTicker;
+                  const isHov = asset.ticker === hoveredTicker;
+                  const dimmed = Boolean(hoveredTicker && !isHov && !isSel);
+                  const pathD = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+
+                  return (
+                    <g
+                      key={asset.ticker}
+                      opacity={dimmed ? 0.22 : 1}
+                      className="cursor-pointer transition-opacity"
+                      onMouseEnter={() => setHoveredTicker(asset.ticker)}
+                      onMouseLeave={() => setHoveredTicker(null)}
+                      onClick={() => onSelectTicker(asset.ticker)}
+                    >
+                      <path
+                        d={pathD}
+                        fill="none"
+                        stroke={isSel ? "#2584F5" : "#0B0F14"}
+                        strokeWidth={isSel ? 2.6 : 1.7}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        opacity={isSel ? 0.95 : 0.6}
+                      />
+                      {pts.slice(0, -1).map((p, i) => (
+                        <circle
+                          key={i}
+                          cx={p.x}
+                          cy={p.y}
+                          r={2.4 + i * 0.45}
+                          fill={isSel ? "#2584F5" : "#64748B"}
+                          opacity={0.25 + i * 0.14}
+                        />
+                      ))}
+                      {/* Comet Head */}
+                      <circle
+                        cx={head.x}
+                        cy={head.y}
+                        r={isSel ? 13 : 9}
+                        fill={isSel ? "#D6EAFF" : "#EAF4FF"}
+                        stroke={isSel ? "#2584F5" : "#0B0F14"}
+                        strokeWidth={isSel ? 2 : 1.2}
+                      />
+                      <circle
+                        cx={head.x}
+                        cy={head.y}
+                        r={isSel ? 5.5 : 4.2}
+                        fill={isSel ? "#2584F5" : "#0B0F14"}
+                      />
+                      <text
+                        x={head.x + 15}
+                        y={head.y - 2}
+                        className="fill-q-obsidian font-mono text-[11px] font-semibold"
+                      >
+                        {asset.ticker}
+                      </text>
+                      <text
+                        x={head.x + 15}
+                        y={head.y + 11}
+                        className="fill-q-inkSecondary font-mono text-[9.5px]"
+                      >
+                        RS {head.s.rsRatio} · Mom {head.s.rsMomentum}
+                      </text>
+                    </g>
+                  );
+                })}
+            </svg>
+          </div>
+        </div>
+      )}
+
+      {/* LENS 3: MINIMUM SPANNING TREE (MST) CORRELATION & CONTAGION NETWORK */}
+      {lens === "mst" && (
+        <div className="q-card relative overflow-hidden p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="q-eyebrow">
+              {isAr
+                ? "شبكة الارتباط والعدوى (Minimum Spanning Tree — N-1 حافة)"
+                : "CORRELATION & CONTAGION BACKBONE (MANTEGNA MST · N-1 EDGES)"}
+            </span>
+            <div className="flex items-center gap-2 rounded-full border border-q-slate bg-q-canvas px-3 py-1 text-[11px]">
+              <SlidersHorizontal className="h-3 w-3 text-q-azure" />
+              <span className="font-mono text-q-inkSecondary">|ρ| ≥ {corrThreshold.toFixed(2)}</span>
+              <input
+                type="range"
+                min={0.2}
+                max={0.85}
+                step={0.05}
+                value={corrThreshold}
+                onChange={(e) => setCorrThreshold(Number(e.target.value))}
+                className="w-20 accent-[#2584F5]"
+              />
+            </div>
+          </div>
+
+          <div dir="ltr" className="relative w-full overflow-hidden rounded-inner bg-gradient-to-b from-q-surface to-q-canvas/70">
+            <svg style={{ direction: "ltr" }} viewBox="0 0 920 336" className="h-auto w-full select-none">
+              {/* MST Edges */}
+              {mstGraph.edges.map((e, idx) => {
+                const a = mstGraph.nodes[e.from];
+                const b = mstGraph.nodes[e.to];
+                const strong = e.rho >= corrThreshold;
+                const mx = (a.x + b.x) / 2;
+                const my = (a.y + b.y) / 2;
+                return (
+                  <g key={idx} opacity={strong ? 1 : 0.25}>
+                    <line
+                      x1={a.x}
+                      y1={a.y}
+                      x2={b.x}
+                      y2={b.y}
+                      stroke={e.rho >= 0.7 ? "#2584F5" : "#0B0F14"}
+                      strokeWidth={1.2 + e.rho * 3.4}
+                      strokeDasharray={strong ? undefined : "4 4"}
+                    />
+                    <rect
+                      x={mx - 22}
+                      y={my - 9}
+                      width="44"
+                      height="18"
+                      rx="9"
+                      fill="#F4F9FF"
+                      stroke={e.rho >= 0.7 ? "#2584F5" : "#CDDCE8"}
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={mx}
+                      y={my + 3.5}
+                      textAnchor="middle"
+                      className="fill-q-obsidian font-mono text-[10px] font-semibold"
+                    >
+                      ρ {e.rho.toFixed(2)}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* MST Nodes */}
+              {mstGraph.nodes.map(({ asset, x, y, snap }) => {
+                const isSel = asset.ticker === selectedTicker;
+                const r = Math.round(18 + Math.sqrt(snap.liquidityRatio) * 10);
+                return (
+                  <g
+                    key={asset.ticker}
+                    className="cursor-pointer"
+                    onClick={() => onSelectTicker(asset.ticker)}
+                  >
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={r + 7}
+                      fill={isSel ? "#D6EAFF" : "#EAF4FF"}
+                      stroke={isSel ? "#2584F5" : "#B8D9F8"}
+                      strokeWidth={isSel ? 2 : 1.1}
+                    />
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={r}
+                      fill={isSel ? "#2584F5" : "#0B0F14"}
+                    />
+                    <text
+                      x={x}
+                      y={y + 3.5}
+                      textAnchor="middle"
+                      className="fill-white font-mono text-[10px] font-semibold"
+                    >
+                      {asset.ticker.replace(".SR", "")}
+                    </text>
+                    <text
+                      x={x}
+                      y={y + r + 20}
+                      textAnchor="middle"
+                      className="fill-q-obsidian text-[10.5px] font-semibold"
+                    >
+                      {asset.name_en}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+        </div>
+      )}
+
+      {/* LENS 4: BEESWARM LIQUIDITY & MARKET BREADTH STRIP */}
+      {lens === "beeswarm" && (
+        <div className="q-card relative overflow-hidden p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="q-eyebrow">
+              {isAr
+                ? "مخطط انتشار السيولة واتساع السوق (Beeswarm Strip · مساحة sqrt)"
+                : "CROSS-SECTIONAL BEESWARM BREADTH & LIQUIDITY STRIP (SQRT AREA)"}
+            </span>
+            <div className="flex rounded-full border border-q-slate bg-q-canvas p-0.5 text-[11px]">
+              {(
+                [
+                  ["return_pct", isAr ? "العائد %" : "Return %"],
+                  ["volatility_pct", isAr ? "التقلب %" : "Volatility %"],
+                  ["liquidity_ratio", isAr ? "نسبة السيولة" : "Liquidity x"],
+                ] as [BeeswarmMetric, string][]
+              ).map(([mKey, lbl]) => (
+                <button
+                  key={mKey}
+                  onClick={() => setBeeswarmMetric(mKey)}
+                  className={`rounded-full px-2.5 py-1 font-medium transition ${
+                    beeswarmMetric === mKey
+                      ? "bg-q-obsidian text-q-surface"
+                      : "text-q-inkSecondary hover:text-q-obsidian"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div dir="ltr" className="relative w-full overflow-hidden rounded-inner bg-gradient-to-b from-q-surface to-q-canvas/70">
+            <svg style={{ direction: "ltr" }} viewBox="0 0 920 336" className="h-auto w-full select-none">
+              {/* Baseline */}
+              <line x1="70" y1="278" x2="850" y2="278" stroke="#CDDCE8" strokeWidth="1.2" />
+
+              {/* Zero reference line for Return % */}
+              {beeswarmMetric === "return_pct" && (
+                <g>
+                  <line
+                    x1={beeswarmLayout.xScale(0)}
+                    y1="36"
+                    x2={beeswarmLayout.xScale(0)}
+                    y2="278"
+                    stroke="#0B0F14"
+                    strokeWidth="1.1"
+                    strokeDasharray="4 4"
+                    opacity="0.4"
+                  />
+                  <text
+                    x={beeswarmLayout.xScale(0)}
+                    y="296"
+                    textAnchor="middle"
+                    className="fill-q-obsidian font-mono text-[10px] font-semibold"
+                  >
+                    0%
+                  </text>
+                </g>
+              )}
+
+              {/* Median Breadth Marker */}
+              <g>
+                <line
+                  x1={beeswarmLayout.xScale(beeswarmLayout.median)}
+                  y1="44"
+                  x2={beeswarmLayout.xScale(beeswarmLayout.median)}
+                  y2="278"
+                  stroke="#2584F5"
+                  strokeWidth="1.5"
+                  strokeDasharray="3 3"
+                />
+                <rect
+                  x={beeswarmLayout.xScale(beeswarmLayout.median) - 46}
+                  y="22"
+                  width="92"
+                  height="20"
+                  rx="10"
+                  fill="#0B0F14"
+                />
+                <text
+                  x={beeswarmLayout.xScale(beeswarmLayout.median)}
+                  y="35"
+                  textAnchor="middle"
+                  className="fill-q-powder font-mono text-[10px] font-semibold"
+                >
+                  Median {beeswarmLayout.median}
+                  {beeswarmMetric === "liquidity_ratio" ? "x" : "%"}
+                </text>
+              </g>
+
+              {/* Axis Min / Max Ticks */}
+              <text x="95" y="296" textAnchor="middle" className="fill-q-inkMuted font-mono text-[10px]">
+                {beeswarmLayout.minVal}
+                {beeswarmMetric === "liquidity_ratio" ? "x" : "%"}
+              </text>
+              <text x="825" y="296" textAnchor="middle" className="fill-q-inkMuted font-mono text-[10px]">
+                {beeswarmLayout.maxVal}
+                {beeswarmMetric === "liquidity_ratio" ? "x" : "%"}
+              </text>
+
+              {/* Dodged Asset Bubbles */}
+              {beeswarmLayout.placed.map(({ asset, val, r, x, y }) => {
+                const isSel = asset.ticker === selectedTicker;
+                const fill =
+                  beeswarmMetric === "return_pct"
+                    ? val >= 0
+                      ? "#0E8F63"
+                      : "#CF3434"
+                    : isSel
+                      ? "#2584F5"
+                      : "#0B0F14";
+
+                return (
+                  <g
+                    key={asset.ticker}
+                    className="cursor-pointer"
+                    onClick={() => onSelectTicker(asset.ticker)}
+                  >
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={r + (isSel ? 6 : 3)}
+                      fill={isSel ? "#D6EAFF" : "#EAF4FF"}
+                      stroke={isSel ? "#2584F5" : "#B8D9F8"}
+                      strokeWidth={isSel ? 2 : 1}
+                    />
+                    <circle cx={x} cy={y} r={r} fill={fill} opacity={isSel ? 1 : 0.88} />
+                    <text
+                      x={x}
+                      y={y + 3.5}
+                      textAnchor="middle"
+                      className="fill-white font-mono text-[9.5px] font-semibold"
+                    >
+                      {asset.ticker.replace(".SR", "")}
+                    </text>
+                    <text
+                      x={x}
+                      y={y - r - 8}
+                      textAnchor="middle"
+                      className="fill-q-obsidian font-mono text-[10px] font-semibold"
+                    >
+                      {beeswarmMetric === "return_pct" && val > 0 ? "+" : ""}
+                      {val}
+                      {beeswarmMetric === "liquidity_ratio" ? "x" : "%"}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+        </div>
+      )}
+
+      {/* SYNCHRONIZED REGIME TIME-SCRUBBER BAR (Bar Replay Pattern) */}
+      <div className="q-card flex flex-wrap items-center gap-3 px-4 py-2.5">
+        <button
+          onClick={() => {
+            if (timeIdx >= REGIME_DATES.length - 1) setTimeIdx(0);
+            setIsPlaying((p) => !p);
+          }}
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-q-obsidian text-q-surface transition hover:bg-q-azure"
+          title={isAr ? "تشغيل / إيقاف التسلسل الزمني" : "Play / Pause Regime Replay"}
+        >
+          {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+        </button>
+
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-q-obsidian">
+              {isAr ? activeRegime.tagAr : activeRegime.tagEn}
+            </span>
+            <span dir="ltr" className="font-mono text-[10.5px] font-semibold text-q-azureDeep">
+              {activeRegime.label} ({timeIdx + 1}/{REGIME_DATES.length})
+            </span>
+          </div>
+          <input
+            dir="ltr"
+            type="range"
+            min={0}
+            max={REGIME_DATES.length - 1}
+            step={1}
+            value={timeIdx}
+            onChange={(e) => {
+              setIsPlaying(false);
+              setTimeIdx(Number(e.target.value));
+            }}
+            className="w-full accent-[#2584F5]"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
