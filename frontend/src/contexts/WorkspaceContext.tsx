@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 
-export type WorkbenchMode = "studio" | "universe" | "compare";
+export type WorkbenchMode = "studio" | "universe" | "compare" | "guide";
 export type StudioLens = "equity" | "trades" | "robustness" | "macro";
 export type UniverseSubView = "assets" | "macro";
 export type MarketCanvasLens = "orbital" | "rotation" | "mst" | "beeswarm";

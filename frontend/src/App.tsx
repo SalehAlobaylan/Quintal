@@ -26,6 +26,7 @@ import { useExplainMode } from "@/contexts/ExplainModeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspace, type WorkbenchMode } from "@/contexts/WorkspaceContext";
 import { CompareBriefs } from "@/pages/CompareBriefs";
+import { InteractiveSystemGuide } from "@/pages/InteractiveSystemGuide";
 import { LearningTrack } from "@/pages/LearningTrack";
 import { ResearchStudio } from "@/pages/ResearchStudio";
 import { UniverseMacro } from "@/pages/UniverseMacro";
@@ -162,13 +163,25 @@ export default function App() {
       run: () => toggleExplainMode(),
     },
     {
-      id: "open-playbooks",
+      id: "open-interactive-guide",
       icon: Compass,
-      title: isAr ? "من أين أبدأ؟ (مسارات بحثية جاهزة)" : "Start Here — Goal-Driven Playbooks",
+      title: isAr
+        ? "استكشف قنطار تفاعليًا (5 محطات حيّة)"
+        : "Interactive System Guide (5 Live Stations)",
+      subtitle: isAr
+        ? "مسار البيانات الحي، تشريح الشموع، فخ التراجع، عدسات السوق، وتحدي SMA"
+        : "Live data pipeline, candlestick dissector, drawdown lab, MST/RRG & SMA challenge",
+      badge: activeMode === "guide" ? "ACTIVE" : "GUIDE",
+      run: () => setActiveMode("guide"),
+    },
+    {
+      id: "open-playbooks",
+      icon: Sparkles,
+      title: isAr ? "مسارات البدء السريع (4 أسئلة جاهزة)" : "Quick-Start Goal Playbooks (4 Workflows)",
       subtitle: isAr
         ? "4 أسئلة عملية تفتح لك العدسة المناسبة مع شرح حي فوري"
         : "4 one-click workflows tailored for non-specialists & quick exploration",
-      badge: "GUIDE",
+      badge: "START",
       run: () => setPlaybookOpen(true),
     },
     {
@@ -300,12 +313,25 @@ export default function App() {
           {/* End Zone: Start Here Playbooks + Toggleable Explain Mode + ⌘K + MCP + Locale */}
           <div className="flex shrink-0 items-center gap-1.5">
             <button
-              onClick={() => setPlaybookOpen(true)}
-              className="flex items-center gap-1.5 rounded-full border border-q-slate bg-q-surface px-3 py-1.5 text-xs font-medium text-q-obsidian transition hover:border-q-azure hover:bg-q-subtle"
-              title={isAr ? "مسارات بحثية جاهزة للبدء السريع" : "Start Here — Goal-Driven Playbooks"}
+              onClick={() => setActiveMode(activeMode === "guide" ? "studio" : "guide")}
+              aria-pressed={activeMode === "guide"}
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                activeMode === "guide"
+                  ? "border-q-obsidian bg-q-obsidian text-q-surface shadow-sm"
+                  : "border-q-slate bg-q-surface text-q-obsidian hover:border-q-azure hover:bg-q-subtle"
+              }`}
+              title={
+                isAr
+                  ? "استكشف قنطار تفاعليًا — 5 محطات عملية لفهم النظام والمفاهيم"
+                  : "Interactive System Guide — 5 hands-on labs to master Quintal"
+              }
             >
-              <Compass className="h-3.5 w-3.5 text-q-azure" />
-              <span className="hidden sm:inline">{isAr ? "من أين أبدأ؟" : "Start Here"}</span>
+              <Compass
+                className={`h-3.5 w-3.5 ${activeMode === "guide" ? "text-q-powder" : "text-q-azure"}`}
+              />
+              <span className="hidden sm:inline">
+                {isAr ? "استكشف تفاعليًا" : "Interactive Guide"}
+              </span>
             </button>
 
             <button
@@ -380,6 +406,14 @@ export default function App() {
               </span>
             </div>
             <div className="flex items-center gap-2">
+              {activeMode !== "guide" && (
+                <button
+                  onClick={() => setActiveMode("guide")}
+                  className="rounded-full bg-q-azure px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-sm hover:bg-q-azureDeep"
+                >
+                  {isAr ? "استكشف النظام تفاعليًا (5 محطات)" : "Interactive Guide (5 Labs)"}
+                </button>
+              )}
               <button
                 onClick={() => setLearningModalOpen(true)}
                 className="rounded-full bg-q-surface px-2.5 py-0.5 text-[11px] font-semibold text-q-azureDeep shadow-sm hover:bg-q-subtle"
@@ -424,6 +458,7 @@ export default function App() {
         {activeMode === "studio" && <ResearchStudio />}
         {activeMode === "universe" && <UniverseMacro />}
         {activeMode === "compare" && <CompareBriefs />}
+        {activeMode === "guide" && <InteractiveSystemGuide />}
       </main>
 
       {/* Persistent Floating Compare Tray Pill (visible outside Compare mode when >= 1 run pinned) */}
