@@ -3,16 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import {
   BookOpen,
   Command,
-  Compass,
-  Cpu,
   Database,
   FlaskConical,
   GitCompare,
   Globe,
-  GraduationCap,
-  PlayCircle,
-  Plus,
-  Search,
   Sparkles,
   X,
 } from "lucide-react";
@@ -20,11 +14,11 @@ import { api } from "@/api/client";
 import { QuintalLockup } from "@/components/brand/QuintalMark";
 import { GuidedTourOverlay } from "@/components/explain/GuidedTourOverlay";
 import { PlaybookLauncher } from "@/components/explain/PlaybookLauncher";
+import { CommandPalette } from "@/components/shell/CommandPalette";
 import { DataIngestDrawer } from "@/components/shell/DataIngestDrawer";
 import { LearnMenu } from "@/components/shell/LearnMenu";
 import { McpCopilotDrawer } from "@/components/shell/McpCopilotDrawer";
 import { captureAnchorRect } from "@/components/ui/AnchoredSurface";
-import { useExplainMode } from "@/contexts/ExplainModeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspace, type WorkbenchMode } from "@/contexts/WorkspaceContext";
 import { CompareBriefs } from "@/pages/CompareBriefs";
@@ -32,6 +26,7 @@ import { InteractiveSystemGuide } from "@/pages/InteractiveSystemGuide";
 import { LearningTrack } from "@/pages/LearningTrack";
 import { ResearchStudio } from "@/pages/ResearchStudio";
 import { UniverseMacro } from "@/pages/UniverseMacro";
+import { Vision2030Lab } from "@/pages/Vision2030Lab";
 
 interface HealthResponse {
   service: string;
@@ -48,7 +43,6 @@ export default function App() {
     activeMode,
     setActiveMode,
     activeTicker,
-    setActiveTicker,
     activeSnapshotHash,
     compareTray,
     setMcpDrawerOpen,
@@ -57,15 +51,7 @@ export default function App() {
     setLearningModalOpen,
   } = useWorkspace();
 
-  const {
-    explainMode,
-    toggleExplainMode,
-    setPlaybookOpen,
-    startTour,
-  } = useExplainMode();
-
   const [cmdOpen, setCmdOpen] = useState(false);
-  const [cmdQuery, setCmdQuery] = useState("");
   const [demoBannerDismissed, setDemoBannerDismissed] = useState(false);
 
   useEffect(() => {
@@ -75,9 +61,8 @@ export default function App() {
         setCmdOpen((v) => !v);
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
-        setMcpDrawerOpen(true);
+        setMcpDrawerOpen(true, null);
       } else if (e.key === "Escape") {
-        setCmdOpen(false);
         setLearningModalOpen(false);
       }
     };
@@ -131,6 +116,14 @@ export default function App() {
       descEn: "TASI asset universe, orbital map, SAMA Repo, CPI & Brent macro series",
     },
     {
+      key: "vision",
+      icon: BookOpen,
+      labelAr: "رؤية 2030 والوثائق",
+      labelEn: "Vision 2030 & Docs",
+      descAr: "عرض وبحث وتفريغ وثائق رؤية السعودية 2030 الاقتصادية ومؤشرات اقتصاد مزدهر",
+      descEn: "Saudi Vision 2030 PDF study workbench, bilingual RRF search & Thriving Economy KPIs",
+    },
+    {
       key: "compare",
       icon: GitCompare,
       labelAr: "المقارنة والتقارير",
@@ -140,115 +133,7 @@ export default function App() {
     },
   ];
 
-  const commandActions = [
-    ...modes.map((m) => ({
-      id: m.key,
-      icon: m.icon,
-      title: isAr ? m.labelAr : m.labelEn,
-      subtitle: isAr ? m.descAr : m.descEn,
-      badge: activeMode === m.key ? "ACTIVE" : "MODE",
-      run: () => setActiveMode(m.key),
-    })),
-    {
-      id: "toggle-explain",
-      icon: GraduationCap,
-      title: isAr
-        ? explainMode
-          ? "إيقاف وضع الشرح والتعلم (Shift+?)"
-          : "تشغيل وضع الشرح والتعلم (Shift+?)"
-        : explainMode
-          ? "Turn OFF Explain Mode (Shift+?)"
-          : "Turn ON Explain Mode (Shift+?)",
-      subtitle: isAr
-        ? "إظهار أو إخفاء الشروحات التفاعلية وسطر قراءة الرسومات في كل الشاشات"
-        : "Toggle 4-layer concept cards and plain-English chart captions everywhere",
-      badge: explainMode ? "ON" : "LEARN",
-      run: () => toggleExplainMode(),
-    },
-    {
-      id: "open-interactive-guide",
-      icon: Compass,
-      title: isAr
-        ? "استكشف قنطار تفاعليًا (5 محطات حيّة)"
-        : "Interactive System Guide (5 Live Stations)",
-      subtitle: isAr
-        ? "مسار البيانات الحي، تشريح الشموع، فخ التراجع، عدسات السوق، وتحدي SMA"
-        : "Live data pipeline, candlestick dissector, drawdown lab, MST/RRG & SMA challenge",
-      badge: activeMode === "guide" ? "ACTIVE" : "GUIDE",
-      run: () => setActiveMode("guide"),
-    },
-    {
-      id: "open-playbooks",
-      icon: Sparkles,
-      title: isAr ? "مسارات البدء السريع (4 أسئلة جاهزة)" : "Quick-Start Goal Playbooks (4 Workflows)",
-      subtitle: isAr
-        ? "4 أسئلة عملية تفتح لك العدسة المناسبة مع شرح حي فوري"
-        : "4 one-click workflows tailored for non-specialists & quick exploration",
-      badge: "START",
-      run: () => setPlaybookOpen(true),
-    },
-    {
-      id: "open-learning-lab",
-      icon: BookOpen,
-      title: isAr ? "المختبر التعليمي التفاعلي (8 دروس)" : "Interactive Learning Track (8 Modules)",
-      subtitle: isAr
-        ? "جرّب مفاهيم التحليل الكمي واستنسخ استراتيجيات جاهزة"
-        : "Run interactive quantitative lessons and clone templates into Studio",
-      badge: "LAB",
-      run: () => setLearningModalOpen(true),
-    },
-    {
-      id: "start-tour",
-      icon: PlayCircle,
-      title: isAr ? "بدء الجولة التعريفية السريعة (4 خطوات)" : "Start Quick Guided Tour (4 Steps)",
-      subtitle: isAr
-        ? "جولة اختيارية مختصرة للتعرف على دورة البحث في قنطار"
-        : "Optional 60-second spotlight walkthrough of Quintal",
-      badge: "TOUR",
-      run: () => startTour(),
-    },
-    {
-      id: "open-mcp",
-      icon: Cpu,
-      title: isAr ? "فتح مساعد وأدوات MCP (⌘J)" : "Open MCP Copilot Drawer (⌘J)",
-      subtitle: isAr
-        ? "تشغيل أدوات quintal-mcp وإدارة خوادم BYO-MCP"
-        : "Run quintal-mcp tools & manage BYO-MCP connections",
-      badge: "MCP",
-      run: () => setMcpDrawerOpen(true),
-    },
-    {
-      id: "open-ingest",
-      icon: Plus,
-      title: isAr ? "مزامنة أو استيراد بيانات سوق (yfinance / CSV)" : "Sync or Import Market Data",
-      subtitle: isAr
-        ? "تهيئة تاسي أو جلب شموع تاريخية وحفظها في PostgreSQL"
-        : "Seed TASI, fetch yfinance candles, or ingest researcher CSV",
-      badge: "DATA",
-      run: () => setIngestDrawerOpen(true),
-    },
-    ...["2222.SR", "1120.SR", "7010.SR", "^TASI.SR"].map((tk) => ({
-      id: `ticker-${tk}`,
-      icon: Sparkles,
-      title: isAr ? `تبديل السهم النشط إلى ${tk}` : `Switch active context to ${tk}`,
-      subtitle: isAr ? "تحديث متزامن عبر الاستوديو والسوق" : "Synced across Studio & Market",
-      badge: "TASI",
-      run: () => {
-        setActiveTicker(tk);
-        setActiveMode("studio");
-      },
-    })),
-  ];
 
-  const filteredCommands = commandActions.filter((item) => {
-    const q = cmdQuery.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      item.title.toLowerCase().includes(q) ||
-      item.subtitle.toLowerCase().includes(q) ||
-      item.badge.toLowerCase().includes(q)
-    );
-  });
 
   return (
     <div className="min-h-screen text-q-obsidian">
@@ -400,6 +285,7 @@ export default function App() {
       <main data-tour="main-stage" className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 lg:py-6">
         {activeMode === "studio" && <ResearchStudio />}
         {activeMode === "universe" && <UniverseMacro />}
+        {activeMode === "vision" && <Vision2030Lab />}
         {activeMode === "compare" && <CompareBriefs />}
         {activeMode === "guide" && <InteractiveSystemGuide />}
       </main>
@@ -460,69 +346,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Obsidian ⌘K Koyfin-Inspired Command Palette */}
-      {cmdOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-q-obsidian/45 px-4 pt-24 backdrop-blur-sm"
-          onClick={() => setCmdOpen(false)}
-        >
-          <div
-            className="q-obsidian-card w-full max-w-xl overflow-hidden p-2"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-2.5 border-b border-q-obsidianBorder px-3 py-2.5">
-              <Search className="h-4 w-4 text-q-azure" />
-              <input
-                autoFocus
-                value={cmdQuery}
-                onChange={(e) => setCmdQuery(e.target.value)}
-                placeholder={
-                  isAr
-                    ? "اكتب رمز سهم (2222.SR) أو وضعاً أو وضع الشرح أو أداة MCP..."
-                    : "Jump to ticker (2222.SR), Explain Mode, Playbooks, or MCP..."
-                }
-                className="w-full bg-transparent text-sm text-q-surface placeholder:text-slate-400 focus:outline-none"
-              />
-              <button
-                onClick={() => setCmdOpen(false)}
-                className="rounded-md p-1 text-slate-400 hover:bg-q-obsidianSurface hover:text-q-surface"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="max-h-80 overflow-y-auto p-1.5">
-              {filteredCommands.map((item, idx) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      item.run();
-                      setCmdOpen(false);
-                      setCmdQuery("");
-                    }}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-start text-slate-200 transition hover:bg-q-obsidianSurface"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-[10px] text-q-powder/70">
-                        {String(idx + 1).padStart(2, "0")}
-                      </span>
-                      <Icon className="h-4 w-4 text-q-azure" />
-                      <div>
-                        <div className="text-sm font-medium">{item.title}</div>
-                        <div className="text-xs text-slate-400">{item.subtitle}</div>
-                      </div>
-                    </div>
-                    <span className="rounded-full bg-q-azure/20 px-2 py-0.5 font-mono text-[10px] text-q-powder">
-                      {item.badge}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Obsidian ⌘K Keyboard-First Command Palette */}
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        assets={liveAssets}
+      />
     </div>
   );
 }

@@ -218,6 +218,15 @@ All secondary interactive panels across Quintal MUST use the reusable spatial po
 - **Explainable Concept Card Standard (`components/explain/Explainable.tsx`):**
   - All `?` concept inspectors (`376px` wide, `backdrop="none"`) lead with the **Live Data Reading** (electric-azure start accent bar) whenever active numbers exist, followed by 1-sentence plain meaning, micro-SVG `ConceptSchematic`, and a compact **Decision vs. Formula** segmented switch (with 1-click Copy Formula in the Obsidian equation bay) instead of stacked boxes.
 
+### 7.8 Obsidian Command Palette (`⌘K` — `components/shell/CommandPalette.tsx`)
+
+The `⌘K` Command Palette is Quintal's keyboard-first high-gravity launcher (inspired by Raycast & Linear) built on the Deep Obsidian Focal Shell (`#0B0F14` with subtle azure radial sheen, `640px` wide, upper-third `pt-[10vh]` spotlight, portaled to `document.body` with `.q-pop-enter` / `.q-pop-exit` physics):
+
+- **Zero-Mouse Keyboard Engine:** Focus stays locked in the search input (`role="combobox"` + `aria-activedescendant`) while `↑`/`↓` moves the active selection across group boundaries with wrap-around and `scrollIntoView`, `Enter` executes immediately, `Tab` cycles category filters (`All` / `Modes` / `Assets ($)` / `Actions (>)` / `Learn`), and `Esc` clears a non-empty query first before dismissing.
+- **Prefix Modes & Fuzzy Highlighting:** Supports `$` prefix for instant TASI/Global ticker filtering and `>` prefix for workspace actions; fuzzy subsequence matching highlights matched characters inline (`bg-q-azure/30 text-q-powder`).
+- **Spatial Memory & Recents:** Groups stay in fixed canonical order (`Recent` → `Workbench Modes` → `TASI & Global Assets` → `Tools & Actions` → `Learning & Guides`) so muscle memory never breaks; the last 3 executed commands persist in `localStorage` (`quintal:cmdRecents:v1`).
+- **Physical Keycap Footer (`36px`):** Displays tactile keycaps (`↑↓`, `↵`, `Tab`, `Esc`) alongside live command count and active ticker/snapshot context.
+
 ---
 
 ## 8. Non-Traditional 3-Mode Hybrid Architecture (v2.0 — Locked)
