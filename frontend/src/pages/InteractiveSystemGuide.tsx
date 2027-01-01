@@ -2,26 +2,22 @@ import { useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   CheckCircle2,
   Compass,
   GraduationCap,
-  PlayCircle,
 } from "lucide-react";
 import { CandlestickLab } from "@/components/guide/CandlestickLab";
 import { DrawdownPredictLab } from "@/components/guide/DrawdownPredictLab";
 import { MarketLensesLab } from "@/components/guide/MarketLensesLab";
 import { SmaChallengeLab } from "@/components/guide/SmaChallengeLab";
 import { SystemPipelineLab } from "@/components/guide/SystemPipelineLab";
-import { useExplainMode } from "@/contexts/ExplainModeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 
 export function InteractiveSystemGuide() {
   const { lang } = useLanguage();
   const isAr = lang === "ar";
-  const { setActiveMode, setLearningModalOpen } = useWorkspace();
-  const { setExplainMode, startTour } = useExplainMode();
+  const { setActiveMode } = useWorkspace();
   const [completedStations, setCompletedStations] = useState<Record<string, boolean>>({});
 
   const markDone = (key: string) => {
@@ -67,39 +63,14 @@ export function InteractiveSystemGuide() {
             </p>
           </div>
 
-          <div className="flex flex-col items-end gap-2.5">
-            <button
-              type="button"
-              onClick={() => setActiveMode("studio")}
-              className="inline-flex items-center gap-1.5 rounded-full bg-q-surface px-4 py-2 text-xs font-semibold text-q-obsidian transition hover:bg-q-powder"
-            >
-              <BackIcon className="h-3.5 w-3.5" />
-              <span>{isAr ? "العودة لمساحة العمل" : "Back to Workbench"}</span>
-            </button>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setLearningModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-q-obsidianBorder bg-q-obsidianSurface px-3.5 py-1.5 text-[11px] font-semibold text-q-powder transition hover:border-q-azure"
-              >
-                <BookOpen className="h-3.5 w-3.5 text-q-azure" />
-                {isAr ? "المختبر التعليمي (8 دروس)" : "Learning Lab (8 Modules)"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveMode("studio");
-                  setExplainMode(true);
-                  window.setTimeout(() => startTour(), 120);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-q-obsidianBorder bg-q-obsidianSurface px-3.5 py-1.5 text-[11px] font-semibold text-q-powder transition hover:border-q-azure"
-              >
-                <PlayCircle className="h-3.5 w-3.5 text-q-azure" />
-                {isAr ? "جولة سريعة على الواجهة" : "4-Step UI Tour"}
-              </button>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setActiveMode("studio")}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-q-surface px-4 py-2 text-xs font-semibold text-q-obsidian transition hover:bg-q-powder"
+          >
+            <BackIcon className="h-3.5 w-3.5" />
+            <span>{isAr ? "العودة لمساحة العمل" : "Back to Workbench"}</span>
+          </button>
         </div>
 
         {/* Interactive Station Jump Pills + Progress Counter */}

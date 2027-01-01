@@ -21,6 +21,7 @@ import { QuintalLockup } from "@/components/brand/QuintalMark";
 import { GuidedTourOverlay } from "@/components/explain/GuidedTourOverlay";
 import { PlaybookLauncher } from "@/components/explain/PlaybookLauncher";
 import { DataIngestDrawer } from "@/components/shell/DataIngestDrawer";
+import { LearnMenu } from "@/components/shell/LearnMenu";
 import { McpCopilotDrawer } from "@/components/shell/McpCopilotDrawer";
 import { useExplainMode } from "@/contexts/ExplainModeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -64,6 +65,7 @@ export default function App() {
 
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
+  const [demoBannerDismissed, setDemoBannerDismissed] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -310,145 +312,85 @@ export default function App() {
             })}
           </nav>
 
-          {/* End Zone: Start Here Playbooks + Toggleable Explain Mode + ⌘K + MCP + Locale */}
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              onClick={() => setActiveMode(activeMode === "guide" ? "studio" : "guide")}
-              aria-pressed={activeMode === "guide"}
-              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                activeMode === "guide"
-                  ? "border-q-obsidian bg-q-obsidian text-q-surface shadow-sm"
-                  : "border-q-slate bg-q-surface text-q-obsidian hover:border-q-azure hover:bg-q-subtle"
-              }`}
-              title={
-                isAr
-                  ? "استكشف قنطار تفاعليًا — 5 محطات عملية لفهم النظام والمفاهيم"
-                  : "Interactive System Guide — 5 hands-on labs to master Quintal"
-              }
-            >
-              <Compass
-                className={`h-3.5 w-3.5 ${activeMode === "guide" ? "text-q-powder" : "text-q-azure"}`}
-              />
-              <span className="hidden sm:inline">
-                {isAr ? "استكشف تفاعليًا" : "Interactive Guide"}
-              </span>
-            </button>
+          {/* End Zone: Unified Learn Menu + Calm Grouped Utility Pill (Zero Competing Fills) */}
+          <div className="flex shrink-0 items-center gap-2">
+            <LearnMenu />
 
-            <button
-              data-tour="explain-toggle"
-              onClick={toggleExplainMode}
-              aria-pressed={explainMode}
-              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                explainMode
-                  ? "border-q-azure bg-q-azure text-white shadow-sm"
-                  : "border-q-slate bg-q-surface text-q-obsidian hover:border-q-azure hover:bg-q-subtle"
-              }`}
-              title={
-                isAr
-                  ? "تشغيل / إيقاف وضع الشرح والتعلم (Shift + ?)"
-                  : "Toggle Explain & Learning Mode (Shift + ?)"
-              }
-            >
-              <GraduationCap className={`h-3.5 w-3.5 ${explainMode ? "text-white" : "text-q-azure"}`} />
-              <span>{isAr ? "وضع الشرح" : "Explain"}</span>
-              {explainMode && (
-                <span className="h-1.5 w-1.5 rounded-full bg-white motion-safe:animate-pulse" />
-              )}
-            </button>
+            <div className="flex items-center rounded-full border border-q-slate bg-q-surface/95 p-0.5 shadow-sm">
+              <button
+                type="button"
+                data-tour="command-palette"
+                onClick={() => setCmdOpen(true)}
+                className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-q-inkSecondary transition hover:bg-q-canvas hover:text-q-obsidian"
+                title={isAr ? "لوحة الأوامر السريعة (⌘K)" : "Command Palette (⌘K)"}
+              >
+                <Command className="h-3.5 w-3.5 text-q-azure" />
+                <kbd dir="ltr" className="font-mono text-[10.5px] font-semibold text-q-obsidian">
+                  ⌘K
+                </kbd>
+              </button>
 
-            <button
-              data-tour="command-palette"
-              onClick={() => setCmdOpen(true)}
-              className="flex items-center gap-1.5 rounded-full bg-q-obsidian px-2.5 py-1.5 text-xs font-medium text-q-surface shadow-q-pill transition hover:bg-[#172130]"
-              title="Command Palette (⌘K)"
-            >
-              <Command className="h-3.5 w-3.5 text-q-powder" />
-              <kbd className="rounded bg-q-obsidianSurface px-1.5 py-0.5 font-mono text-[10px] text-q-powder">
-                ⌘K
-              </kbd>
-            </button>
+              <span className="hidden h-4 w-px bg-q-slate/80 md:block" aria-hidden="true" />
 
-            <button
-              onClick={() => setMcpDrawerOpen(true)}
-              className="hidden items-center gap-1.5 rounded-full border border-q-slate bg-q-surface px-2.5 py-1.5 font-mono text-[11px] font-medium text-q-obsidian transition hover:border-q-azure hover:bg-q-subtle md:flex"
-              title={isAr ? "فتح درج مساعد MCP (⌘J)" : "Open MCP Copilot Drawer (⌘J)"}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  dbOk ? "bg-q-positive" : isError ? "bg-q-warning" : "bg-q-azure"
-                }`}
-              />
-              <span>{dbOk ? "MCP · PG" : "MCP"}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setMcpDrawerOpen(true)}
+                className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] font-medium text-q-inkSecondary transition hover:bg-q-canvas hover:text-q-obsidian md:flex"
+                title={isAr ? "فتح درج مساعد MCP (⌘J)" : "Open MCP Copilot Drawer (⌘J)"}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    dbOk ? "bg-q-positive" : isError ? "bg-q-warning" : "bg-q-azure"
+                  }`}
+                />
+                <span>{dbOk ? "MCP · PG" : "MCP"}</span>
+              </button>
 
-            <button
-              onClick={toggleLang}
-              className="flex items-center gap-1 rounded-full border border-q-slate bg-q-surface px-2.5 py-1.5 text-xs font-medium text-q-obsidian transition hover:border-q-azure hover:bg-q-subtle"
-              title={isAr ? "Switch to English" : "التحويل إلى العربية"}
-            >
-              <Globe className="h-3.5 w-3.5 text-q-azure" />
-              <span>{isAr ? "EN" : "عربي"}</span>
-            </button>
+              <span className="h-4 w-px bg-q-slate/80" aria-hidden="true" />
+
+              <button
+                type="button"
+                onClick={toggleLang}
+                className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-q-inkSecondary transition hover:bg-q-canvas hover:text-q-obsidian"
+                title={isAr ? "Switch to English" : "التحويل إلى العربية"}
+              >
+                <Globe className="h-3.5 w-3.5 text-q-azure" />
+                <span>{isAr ? "EN" : "عربي"}</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>
 
-      {/* Subtle Active Explain Mode Banner (Only shown when Explain Mode is ON) */}
-      {explainMode && (
-        <div className="border-b border-q-azure/25 bg-q-azure/10">
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-xs sm:px-6">
-            <div className="flex items-center gap-2 text-q-obsidian">
-              <GraduationCap className="h-3.5 w-3.5 text-q-azureDeep" />
+      {/* Single Slim Dismissible Demo Banner (Hidden in Interactive Guide; Never Stacked) */}
+      {isDemoMode && !demoBannerDismissed && activeMode !== "guide" && (
+        <div className="border-b border-q-powder/70 bg-q-subtle/60">
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-1.5 text-[11.5px] sm:px-6">
+            <div className="flex items-center gap-2 text-q-inkSecondary">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-q-azure" />
               <span>
                 {isAr
-                  ? "وضع الشرح والتعلم مفعّل — اضغط أي مصطلح عليه خط منقّط أو علامة (؟) لرؤية شرح حي ورسم توضيحي فوري."
-                  : "Explain Mode is ON — click any dashed term or (?) icon for a live data-aware card and visual diagram."}
+                  ? "لقطة تداول تاسي التجريبية الحيّة — كل الرسوم والمنزلقات تفاعلية بالكامل."
+                  : "Live TASI Demo Snapshot — all charts, sliders, and comparisons are interactive."}
               </span>
             </div>
-            <div className="flex items-center gap-2">
-              {activeMode !== "guide" && (
-                <button
-                  onClick={() => setActiveMode("guide")}
-                  className="rounded-full bg-q-azure px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-sm hover:bg-q-azureDeep"
-                >
-                  {isAr ? "استكشف النظام تفاعليًا (5 محطات)" : "Interactive Guide (5 Labs)"}
-                </button>
-              )}
+            <div className="flex shrink-0 items-center gap-2">
               <button
-                onClick={() => setLearningModalOpen(true)}
-                className="rounded-full bg-q-surface px-2.5 py-0.5 text-[11px] font-semibold text-q-azureDeep shadow-sm hover:bg-q-subtle"
+                type="button"
+                onClick={() => setIngestDrawerOpen(true)}
+                className="font-semibold text-q-azureDeep transition hover:text-q-azure hover:underline"
               >
-                {isAr ? "المختبر التعليمي (8 دروس)" : "Learning Lab (8 Modules)"}
+                {isAr ? "مزامنة Postgres ←" : "Sync Postgres →"}
               </button>
               <button
-                onClick={toggleExplainMode}
-                className="rounded-full bg-q-obsidian px-2.5 py-0.5 text-[11px] font-semibold text-q-surface hover:bg-q-azure"
+                type="button"
+                onClick={() => setDemoBannerDismissed(true)}
+                className="rounded-md p-0.5 text-q-inkMuted transition hover:bg-q-surface hover:text-q-obsidian"
+                aria-label={isAr ? "إخفاء التنبيه" : "Dismiss banner"}
               >
-                {isAr ? "إيقاف وضع الشرح" : "Turn Off"}
+                <X className="h-3.5 w-3.5" />
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Subtle Cold-Start Demo Banner (Only shown when Postgres has 0 synced assets) */}
-      {isDemoMode && (
-        <div className="border-b border-q-powder/70 bg-q-subtle/75">
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs sm:px-6">
-            <div className="flex items-center gap-2 text-q-obsidian">
-              <Sparkles className="h-3.5 w-3.5 text-q-azure" />
-              <span>
-                {isAr
-                  ? "أنت تستعرض لقطة تداول تاسي التجريبية الحيّة — كل الرسوم والمنزلقات تفاعلية بالكامل."
-                  : "Exploring live TASI Demo Snapshot — all charts, sliders, and comparisons are interactive."}
-              </span>
-            </div>
-            <button
-              onClick={() => setIngestDrawerOpen(true)}
-              className="rounded-full bg-q-obsidian px-3 py-1 text-[11px] font-semibold text-q-surface transition hover:bg-q-azure"
-            >
-              {isAr ? "مزامنة بيانات تداول الحية في Postgres ←" : "Sync Live TASI to Postgres →"}
-            </button>
           </div>
         </div>
       )}
