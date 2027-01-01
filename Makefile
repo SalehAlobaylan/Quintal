@@ -1,4 +1,4 @@
-.PHONY: help dev backend frontend db db-down migrate build test prod prod-down
+.PHONY: help dev stop backend frontend db db-down migrate build test prod prod-down
 
 SHELL := /bin/bash
 BACKEND_DIR := backend
@@ -20,6 +20,14 @@ db: ## Start local Docker PostgreSQL 16 (port 5435)
 db-down: ## Stop local Docker PostgreSQL 16
 	docker compose down
 
+stop: ## Stop any lingering processes on ports 3500 and 3501
+	@pids=$$(lsof -ti :3500,:3501 2>/dev/null || true); \
+	if [ -n "$$pids" ]; then \
+		echo "→ Clearing stale Quintal listeners on :3500/:3501 (PIDs: $$pids)"; \
+		kill -9 $$pids 2>/dev/null || true; \
+		sleep 0.4; \
+	fi
+
 migrate: db ## Run Alembic database migrations
 	cd $(BACKEND_DIR) && .venv/bin/alembic upgrade head
 
@@ -29,10 +37,10 @@ backend: ## Run FastAPI backend & quintal-mcp on port 3501
 frontend: ## Run Vite React frontend on port 3500
 	cd $(FRONTEND_DIR) && npm run dev
 
-dev: db ## Start Postgres + Backend (:3501) + Frontend (:3500) together
+dev: db stop ## Start Postgres + Backend (:3501) + Frontend (:3500) together
 	@echo "→ Starting Quintal Workbench (Frontend :3500 | Backend & MCP :3501 | Postgres :5435)"
 	@set -e; \
-	trap 'echo ""; echo "→ Stopping Quintal services..."; kill 0' INT TERM EXIT; \
+	trap 'echo ""; echo "→ Stopping Quintal services..."; kill 0 2>/dev/null || true' INT TERM EXIT; \
 	(cd $(BACKEND_DIR) && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 3501 --reload) & \
 	(cd $(FRONTEND_DIR) && npm run dev) & \
 	wait
