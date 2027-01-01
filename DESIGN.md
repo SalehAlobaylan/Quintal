@@ -209,6 +209,14 @@ All secondary interactive panels across Quintal MUST use the reusable spatial po
     - **Origin Halo (`.q-origin-ripple`):** `340ms` expanding `#2584F5` translucent pulse ring centered on the clicked trigger.
     - **Tactile Press:** Subtle `button:active:not(:disabled) { transform: scale(0.98); }` feedback.
     - **Accessibility:** `Esc` dismissal, `role="dialog"`, `aria-modal="true"`, and full `@media (prefers-reduced-motion: reduce)` collapse to `1ms` / `transform: none`.
+- **Dual Backdrop Mode & Portal Isolation (`backdrop="dim" | "none"`):**
+  - Portals directly to `document.body` (`createPortal`) so ancestor `overflow-hidden`, `transform`, or `backdrop-filter` containers never clip or trap fixed positioning.
+  - `backdrop="dim"` (default for MCP Command Center, Data Sync) renders a soft blurred veil + origin ripple halo; `backdrop="none"` (used by `Explainable` Concept Cards) keeps charts and live numbers readable alongside the inspector with click-outside dismissal and live scroll/resize trigger tracking.
+- **Measured-Height Auto-Flip & Instant Sequential Switching:**
+  - Observes rendered panel height via `ResizeObserver` so surfaces flipping above a trigger sit flush against the vector caret with zero floating gap.
+  - Supports `instant={true}` (`.q-pop-enter-instant`, `115ms`) for singleton inspector groups (`Explainable` via `ExplainModeContext.activeConceptKey`) so scanning across adjacent KPI badges feels immediate without repeating full bloom animations.
+- **Explainable Concept Card Standard (`components/explain/Explainable.tsx`):**
+  - All `?` concept inspectors (`376px` wide, `backdrop="none"`) lead with the **Live Data Reading** (electric-azure start accent bar) whenever active numbers exist, followed by 1-sentence plain meaning, micro-SVG `ConceptSchematic`, and a compact **Decision vs. Formula** segmented switch (with 1-click Copy Formula in the Obsidian equation bay) instead of stacked boxes.
 
 ---
 

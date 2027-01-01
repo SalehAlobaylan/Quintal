@@ -240,6 +240,11 @@
   will-change: transform, opacity;
 }
 
+.q-pop-enter-instant {
+  animation: qPopEnter 115ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
 .q-pop-exit {
   animation: qPopExit 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
   will-change: transform, opacity;
@@ -261,12 +266,71 @@ button:active:not(:disabled) {
   transform: scale(0.98);
 }
 
+/* ============================================================================
+   Vision 2030 PDF TextLayer, Citation Pulse & Resizable Panel Separators
+   ============================================================================ */
+.pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  z-index: 5;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pdf-text-layer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.pdf-text-layer ::selection {
+  background: rgba(37, 132, 245, 0.28);
+  color: transparent;
+}
+
+@keyframes qCitationPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 132, 245, 0.55);
+    background-color: rgba(37, 132, 245, 0.28);
+  }
+  65% {
+    box-shadow: 0 0 0 10px rgba(37, 132, 245, 0);
+    background-color: rgba(37, 132, 245, 0.16);
+  }
+  100% {
+    box-shadow: 0 0 0 4px rgba(37, 132, 245, 0.14);
+    background-color: rgba(37, 132, 245, 0.13);
+  }
+}
+
+.q-citation-pulse {
+  animation: qCitationPulse 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+[data-separator] {
+  transition: background-color 140ms ease;
+}
+
+[data-separator]:hover,
+[data-separator][data-separator="active"] {
+  background-color: rgba(37, 132, 245, 0.22);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .q-pop-enter,
+  .q-pop-enter-instant,
   .q-pop-exit,
   .q-backdrop-enter,
   .q-backdrop-exit,
-  .q-origin-ripple {
+  .q-origin-ripple,
+  .q-citation-pulse {
     animation-duration: 1ms !important;
   }
   button:active:not(:disabled) {

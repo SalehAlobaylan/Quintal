@@ -1,16 +1,23 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   BookOpen,
-  ChevronDown,
-  ChevronUp,
+  Check,
+  Copy,
   HelpCircle,
+  Lightbulb,
   Sigma,
   Sparkles,
   X,
 } from "lucide-react";
 import { ConceptSchematic } from "@/components/explain/ConceptSchematics";
+import {
+  AnchoredSurface,
+  captureAnchorRect,
+  type AnchorRect,
+} from "@/components/ui/AnchoredSurface";
 import { useExplainMode } from "@/contexts/ExplainModeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -28,6 +35,8 @@ interface ExplainableProps {
   className?: string;
 }
 
+type InspectorTab = "decision" | "formula";
+
 export function Explainable({
   id,
   children,
@@ -39,64 +48,33 @@ export function Explainable({
   alwaysVisible = false,
   className = "",
 }: ExplainableProps) {
-  const { explainMode } = useExplainMode();
+  const instanceKey = useId();
+  const {
+    explainMode,
+    activeConceptKey,
+    instantConceptSwitch,
+    openConceptCard,
+    closeConceptCard,
+  } = useExplainMode();
   const { lang } = useLanguage();
   const { setLearningModalOpen } = useWorkspace();
   const isAr = lang === "ar";
   const concept = CONCEPT_REGISTRY[id];
 
-  const [open, setOpen] = useState(false);
-  const [showFormula, setShowFormula] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 100, left: 100 });
+  const [anchorRect, setAnchorRect] = useState<AnchorRect | null>(null);
+  const [tab, setTab] = useState<InspectorTab>("decision");
+  const [copiedFormula, setCopiedFormula] = useState(false);
 
   const active = explainMode || alwaysVisible;
+  const isOpen = active && activeConceptKey === instanceKey;
 
   useEffect(() => {
-    if (!active && open) setOpen(false);
-  }, [active, open]);
-
-  useLayoutEffect(() => {
-    if (!open || !triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    const cardW = 340;
-    const cardH = 380;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-
-    let left = isAr ? rect.right - cardW : rect.left;
-    left = Math.max(12, Math.min(vw - cardW - 12, left));
-
-    let top = rect.bottom + 8;
-    if (top + cardH > vh - 12) {
-      top = Math.max(12, rect.top - cardH - 8);
+    if (!isOpen) {
+      setTab("decision");
+      setCopiedFormula(false);
     }
-    setPos({ top, left });
-  }, [open, isAr, showFormula]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDocDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        cardRef.current?.contains(target) ||
-        triggerRef.current?.contains(target)
-      ) {
-        return;
-      }
-      setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDocDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDocDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  }, [isOpen]);
 
   if (!active || !concept) {
     return <>{children}</>;
@@ -110,159 +88,245 @@ export function Explainable({
     isAr,
   });
 
+  const handleToggle = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (isOpen) {
+      closeConceptCard(instanceKey);
+    } else {
+      setAnchorRect(captureAnchorRect(e.currentTarget));
+      openConceptCard(instanceKey);
+    }
+  };
+
+  const handleCopyFormula = () => {
+    if (!concept.formula) return;
+    navigator.clipboard?.writeText(concept.formula.expr);
+    setCopiedFormula(true);
+    window.setTimeout(() => setCopiedFormula(false), 1600);
+  };
+
+  const ArrowIcon = isAr ? ArrowLeft : ArrowRight;
+
   return (
     <>
       <button
         ref={triggerRef}
         type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen((v) => !v);
-        }}
-        aria-expanded={open}
+        onClick={handleToggle}
+        aria-expanded={isOpen}
         aria-label={isAr ? `شرح ${concept.titleAr}` : `Explain ${concept.titleEn}`}
-        className={`group inline-flex items-center gap-1 rounded-md border-b border-dashed transition focus:outline-none focus:ring-2 focus:ring-q-azure/40 ${
-          tone === "dark"
-            ? "border-q-powder/70 hover:border-q-azure"
-            : "border-q-azure/70 hover:border-q-azureDeep"
+        className={`group inline-flex items-center gap-1 rounded-md border-b border-dashed px-1 -mx-1 transition focus:outline-none focus:ring-2 focus:ring-q-azure/40 ${
+          isOpen
+            ? tone === "dark"
+              ? "border-q-azure bg-q-azure/25 text-white"
+              : "border-q-azure bg-q-azure/12 text-q-azureDeep"
+            : tone === "dark"
+              ? "border-q-powder/70 hover:border-q-azure hover:bg-white/[0.06]"
+              : "border-q-azure/70 hover:border-q-azureDeep hover:bg-q-azure/[0.06]"
         } ${className}`}
       >
         <span>{children}</span>
         <HelpCircle
-          className={`h-3 w-3 shrink-0 transition ${
+          className={`h-3 w-3 shrink-0 transition-transform duration-150 ${
+            isOpen ? "scale-110" : "group-hover:scale-105"
+          } ${
             tone === "dark"
-              ? "text-q-powder/80 group-hover:text-white"
+              ? isOpen
+                ? "text-white"
+                : "text-q-powder/80 group-hover:text-white"
               : "text-q-azure group-hover:text-q-azureDeep"
           }`}
         />
       </button>
 
-      {open &&
-        createPortal(
-          <div
-            ref={cardRef}
-            dir={isAr ? "rtl" : "ltr"}
-            role="dialog"
-            aria-label={isAr ? concept.titleAr : concept.titleEn}
-            style={{ top: pos.top, left: pos.left, width: 340 }}
-            className="fixed z-[70] max-h-[82vh] overflow-y-auto rounded-2xl border border-q-slate bg-q-surface p-4 text-start text-q-obsidian shadow-2xl ring-1 ring-q-obsidian/5"
-            onClick={(e) => e.stopPropagation()}
+      <AnchoredSurface
+        open={isOpen}
+        onClose={() => closeConceptCard(instanceKey)}
+        anchorRect={anchorRect}
+        triggerEl={triggerRef.current}
+        width={376}
+        maxHeight={540}
+        backdrop="none"
+        instant={instantConceptSwitch}
+        dir={isAr ? "rtl" : "ltr"}
+        zIndexClass="z-[70]"
+        ariaLabel={isAr ? concept.titleAr : concept.titleEn}
+      >
+        {/* Frosted Inspector Header Band */}
+        <div className="flex items-start justify-between gap-2.5 border-b border-q-slate/85 bg-q-canvas/95 px-4 py-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full border border-q-powder/80 bg-q-surface px-2 py-0.5 font-mono text-[9.5px] font-semibold text-q-azureDeep">
+                <Sparkles className="h-2.5 w-2.5 text-q-azure" />
+                <bdi dir="ltr">{concept.canonicalEn}</bdi>
+              </span>
+            </div>
+            <h4 className="mt-1.5 text-[14px] font-bold leading-snug text-q-obsidian">
+              {isAr ? concept.titleAr : concept.titleEn}
+            </h4>
+          </div>
+          <button
+            type="button"
+            onClick={() => closeConceptCard(instanceKey)}
+            className="shrink-0 rounded-full border border-transparent p-1.5 text-q-inkMuted transition hover:border-q-slate hover:bg-q-surface hover:text-q-obsidian"
+            aria-label={isAr ? "إغلاق" : "Close"}
           >
-            {/* Header */}
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-q-subtle px-2 py-0.5 font-mono text-[9.5px] font-semibold text-q-azureDeep">
-                  <Sparkles className="h-2.5 w-2.5" />
-                  <bdi dir="ltr">{concept.canonicalEn}</bdi>
-                </span>
-                <h4 className="mt-1.5 text-sm font-bold text-q-obsidian">
-                  {isAr ? concept.titleAr : concept.titleEn}
-                </h4>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Scrollable Scientific Inspector Body */}
+        <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3.5 text-start text-q-obsidian">
+          {/* Lead with Live Data Reading when active numbers exist */}
+          {liveNote && (
+            <div className="rounded-xl border border-q-azure/25 border-s-[3px] border-s-q-azure bg-q-subtle/75 px-3 py-2.5">
+              <div className="mb-0.5 flex items-center gap-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-wide text-q-azureDeep">
+                <span className="h-1.5 w-1.5 rounded-full bg-q-azure" />
+                <span>{isAr ? "قراءة رقمك الحالي" : "YOUR LIVE READING"}</span>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="rounded-lg p-1 text-q-inkMuted hover:bg-q-canvas hover:text-q-obsidian"
-                aria-label={isAr ? "إغلاق" : "Close"}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Layer 1: 1-Line Plain Meaning */}
-            <p className="mt-2 text-xs leading-relaxed text-q-obsidian">
-              {isAr ? concept.summaryAr : concept.summaryEn}
-            </p>
-
-            {/* Layer 2: Live Data-Aware Reading (when live numbers are passed) */}
-            {liveNote && (
-              <div className="mt-2.5 rounded-xl border border-q-azure/25 bg-q-subtle/90 px-3 py-2 text-[11.5px] font-medium leading-relaxed text-q-obsidian">
-                <div className="mb-0.5 font-mono text-[9.5px] font-semibold uppercase text-q-azureDeep">
-                  {isAr ? "قراءة رقمك الحالي" : "YOUR LIVE READING"}
-                </div>
+              <p className="text-[12px] font-medium leading-relaxed text-q-obsidian">
                 {liveNote}
+              </p>
+            </div>
+          )}
+
+          {/* Layer 1: Crisp 1-Sentence Plain Meaning */}
+          <p className="text-[12.5px] leading-relaxed text-q-obsidian/95">
+            {isAr ? concept.summaryAr : concept.summaryEn}
+          </p>
+
+          {/* Layer 2: Deterministic Micro-SVG Schematic */}
+          {concept.schematic && (
+            <ConceptSchematic kind={concept.schematic} isAr={isAr} />
+          )}
+
+          {/* Layer 3: Compact Segmented Progressive Disclosure (Decision vs Formula) */}
+          <div className="pt-0.5">
+            {concept.formula && (
+              <div className="mb-2.5 inline-flex rounded-full border border-q-slate bg-q-canvas p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setTab("decision")}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium transition ${
+                    tab === "decision"
+                      ? "bg-q-obsidian text-q-surface shadow-sm"
+                      : "text-q-inkSecondary hover:text-q-obsidian"
+                  }`}
+                >
+                  <Lightbulb className="h-3 w-3" />
+                  <span>{isAr ? "لماذا يهم؟" : "Decision"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("formula")}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium transition ${
+                    tab === "formula"
+                      ? "bg-q-obsidian text-q-surface shadow-sm"
+                      : "text-q-inkSecondary hover:text-q-obsidian"
+                  }`}
+                >
+                  <Sigma className="h-3 w-3" />
+                  <span>{isAr ? "المعادلة" : "Formula"}</span>
+                </button>
               </div>
             )}
 
-            {/* Layer 3: Deterministic Micro-SVG Schematic */}
-            {concept.schematic && (
-              <div className="mt-3">
-                <ConceptSchematic kind={concept.schematic} isAr={isAr} />
-              </div>
-            )}
-
-            {/* Why it matters + Scientific Caveat */}
-            <div className="mt-3 space-y-2 text-[11.5px] leading-relaxed">
-              <div className="rounded-xl bg-q-canvas/85 px-3 py-2 text-q-inkSecondary">
-                <span className="font-semibold text-q-obsidian">
-                  {isAr ? "لماذا يهم القرار؟ " : "Why it matters: "}
-                </span>
-                {isAr ? concept.whyItMattersAr : concept.whyItMattersEn}
-              </div>
-              <div className="flex items-start gap-1.5 rounded-xl border border-q-warning/25 bg-q-warningBg/70 px-2.5 py-1.5 text-[11px] text-q-obsidian">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-q-warning" />
-                <span>{isAr ? concept.caveatAr : concept.caveatEn}</span>
-              </div>
-            </div>
-
-            {/* Layer 4: Collapsible Pro Formula + Interactive Learning Lab Link */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-q-slate/70 pt-2.5">
-              {concept.formula ? (
-                <button
-                  type="button"
-                  onClick={() => setShowFormula((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-full border border-q-slate bg-q-canvas px-2.5 py-1 text-[11px] font-medium text-q-obsidian transition hover:border-q-azure"
-                >
-                  <Sigma className="h-3 w-3 text-q-azure" />
-                  <span>{isAr ? "المعادلة للمتخصص" : "Pro Formula"}</span>
-                  {showFormula ? (
-                    <ChevronUp className="h-3 w-3" />
-                  ) : (
-                    <ChevronDown className="h-3 w-3" />
-                  )}
-                </button>
-              ) : (
-                <span />
-              )}
-
-              {concept.hasLearningLab && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpen(false);
-                    setLearningModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full bg-q-obsidian px-3 py-1 text-[11px] font-semibold text-q-surface transition hover:bg-q-azure"
-                >
-                  <BookOpen className="h-3 w-3 text-q-powder" />
-                  <span>{isAr ? "جرّبها في المختبر" : "Try in Lab"}</span>
-                </button>
-              )}
-            </div>
-
-            {showFormula && concept.formula && (
-              <div className="mt-2.5 rounded-xl bg-q-obsidian p-3 text-q-surface">
-                <div
-                  dir="ltr"
-                  className="overflow-x-auto font-mono text-[11px] font-semibold text-q-powder"
-                >
-                  {concept.formula.expr}
+            {tab === "decision" ? (
+              <div className="space-y-2 text-[11.5px] leading-relaxed">
+                <p className="text-q-inkSecondary">
+                  <span className="font-semibold text-q-obsidian">
+                    {isAr ? "أثره على القرار: " : "Why it matters: "}
+                  </span>
+                  {isAr ? concept.whyItMattersAr : concept.whyItMattersEn}
+                </p>
+                <div className="flex items-start gap-2 rounded-xl border border-q-warning/25 bg-q-warningBg/65 px-2.5 py-2 text-[11px] text-q-obsidian">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-q-warning" />
+                  <span>{isAr ? concept.caveatAr : concept.caveatEn}</span>
                 </div>
-                <div className="mt-2 space-y-1 border-t border-q-obsidianBorder pt-2 text-[10.5px] text-slate-300">
-                  {concept.formula.vars.map((v) => (
-                    <div key={v.sym} className="flex items-baseline gap-2">
-                      <span dir="ltr" className="font-mono font-semibold text-q-azure">
-                        {v.sym}
+              </div>
+            ) : (
+              concept.formula && (
+                <div className="overflow-hidden rounded-2xl border border-q-obsidianBorder bg-q-obsidian text-q-surface">
+                  <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
+                    <span className="font-mono text-[9.5px] uppercase tracking-wider text-q-powder/75">
+                      {isAr ? "الصياغة الرياضية" : "FORMULA"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyFormula}
+                      className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-q-powder transition hover:bg-white/20"
+                    >
+                      {copiedFormula ? (
+                        <Check className="h-2.5 w-2.5 text-emerald-400" />
+                      ) : (
+                        <Copy className="h-2.5 w-2.5" />
+                      )}
+                      <span>
+                        {copiedFormula
+                          ? isAr
+                            ? "تم النسخ"
+                            : "Copied"
+                          : isAr
+                            ? "نسخ"
+                            : "Copy"}
                       </span>
-                      <span>{isAr ? v.ar : v.en}</span>
+                    </button>
+                  </div>
+                  <div className="p-3">
+                    <div
+                      dir="ltr"
+                      className="overflow-x-auto font-mono text-[11.5px] font-semibold text-q-powder"
+                    >
+                      {concept.formula.expr}
                     </div>
-                  ))}
+                    <div className="mt-2.5 space-y-1.5 border-t border-q-obsidianBorder pt-2 text-[10.5px] text-slate-300">
+                      {concept.formula.vars.map((v) => (
+                        <div key={v.sym} className="flex items-baseline gap-2">
+                          <span
+                            dir="ltr"
+                            className="shrink-0 font-mono font-semibold text-q-azure"
+                          >
+                            {v.sym}
+                          </span>
+                          <span>{isAr ? v.ar : v.en}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )
             )}
-          </div>,
-          document.body
-        )}
+          </div>
+        </div>
+
+        {/* Crisp Footer Bar */}
+        <div className="flex items-center justify-between gap-2 border-t border-q-slate/80 bg-q-canvas/75 px-4 py-2.5">
+          <div className="flex items-center gap-1.5 text-[10px] text-q-inkMuted">
+            <kbd
+              dir="ltr"
+              className="rounded border border-q-slate bg-q-surface px-1.5 py-0.5 font-mono text-[9.5px]"
+            >
+              Esc
+            </kbd>
+            <span>{isAr ? "إغلاق" : "Close"}</span>
+          </div>
+
+          {concept.hasLearningLab && (
+            <button
+              type="button"
+              onClick={() => {
+                closeConceptCard(instanceKey);
+                setLearningModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-q-obsidian px-3 py-1 text-[11px] font-semibold text-q-surface transition hover:bg-q-azure"
+            >
+              <BookOpen className="h-3 w-3 text-q-powder" />
+              <span>{isAr ? "جرّبها في المختبر" : "Try in Lab"}</span>
+              <ArrowIcon className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+      </AnchoredSurface>
     </>
   );
 }
