@@ -240,20 +240,29 @@ export function CommandPalette({ open, onClose, assets }: CommandPaletteProps) {
       },
     ];
 
-    const tickerItems: CommandItem[] = resolvedAssets.map((a) => ({
-      id: `ticker-${a.ticker}`,
-      group: "tickers",
-      icon: TrendingUp,
-      title: `${a.ticker} — ${isAr ? a.name_ar || a.name_en : a.name_en}`,
-      subtitle: `${a.exchange} · ${a.currency} · ${a.bar_count.toLocaleString()} ${isAr ? "شمعة" : "bars"}`,
-      keywords: `${a.ticker} ${a.name_en} ${a.name_ar ?? ""} ${a.exchange} ticker stock`,
-      badge: a.ticker === activeTicker ? (isAr ? "نشط" : "ACTIVE") : a.exchange,
-      isActive: a.ticker === activeTicker,
-      run: () => {
-        setActiveTicker(a.ticker);
-        setActiveMode("studio");
-      },
-    }));
+    const tickerItems: CommandItem[] = resolvedAssets.map((a) => {
+      const subtitle = isAr
+        ? a.bar_count > 0
+          ? `${a.bar_count.toLocaleString()} شمعة · ${a.exchange} · ${a.currency}`
+          : `${a.exchange} · ${a.currency} · جاهز للمزامنة`
+        : a.bar_count > 0
+          ? `${a.exchange} · ${a.currency} · ${a.bar_count.toLocaleString()} bars`
+          : `${a.exchange} · ${a.currency} · Ready to sync`;
+      return {
+        id: `ticker-${a.ticker}`,
+        group: "tickers",
+        icon: TrendingUp,
+        title: `${a.ticker} — ${isAr ? a.name_ar || a.name_en : a.name_en}`,
+        subtitle,
+        keywords: `${a.ticker} ${a.name_en} ${a.name_ar ?? ""} ${a.exchange} ticker stock`,
+        badge: a.ticker === activeTicker ? (isAr ? "نشط" : "ACTIVE") : a.exchange,
+        isActive: a.ticker === activeTicker,
+        run: () => {
+          setActiveTicker(a.ticker);
+          setActiveMode("studio");
+        },
+      };
+    });
 
     return [
       ...modeItems.map<CommandItem>((m) => ({
@@ -570,13 +579,14 @@ export function CommandPalette({ open, onClose, assets }: CommandPaletteProps) {
         aria-modal="true"
         aria-label={isAr ? "لوحة الأوامر السريعة" : "Command Palette"}
         onClick={(e) => e.stopPropagation()}
-        className={`flex w-full max-w-[640px] flex-col overflow-hidden rounded-3xl border border-q-obsidianBorder bg-[#0B0F14] text-q-surface shadow-[0_32px_96px_-20px_rgba(0,0,0,0.68),0_0_0_1px_rgba(184,217,248,0.08)] ${
+        className={`flex w-full max-w-[640px] flex-col overflow-hidden rounded-3xl border border-q-obsidianBorder bg-[#0B0F14] text-q-surface shadow-[0_32px_96px_-20px_rgba(0,0,0,0.72),0_0_0_1px_rgba(184,217,248,0.1)] ${
           closing ? "q-pop-exit" : "q-pop-enter"
         }`}
         style={
           {
-            background:
-              "radial-gradient(circle at 88% 0%, rgba(37, 132, 245, 0.14) 0%, #0B0F14 48%)",
+            backgroundColor: "#0B0F14",
+            backgroundImage:
+              "radial-gradient(ellipse 68% 42% at 86% 0%, rgba(37, 132, 245, 0.16) 0%, rgba(11, 15, 20, 0) 70%)",
             transformOrigin: "50% 0%",
             "--q-pop-y": "-10px",
           } as React.CSSProperties
@@ -647,13 +657,23 @@ export function CommandPalette({ open, onClose, assets }: CommandPaletteProps) {
                     setActiveIndex(0);
                     inputRef.current?.focus();
                   }}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
                     active
                       ? "bg-q-azure text-white shadow-sm"
                       : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-200"
                   }`}
                 >
-                  {isAr ? t.ar : t.en}
+                  <span>{isAr ? t.ar.replace(/\s*\([^)]*\)$/, "") : t.en.replace(/\s*\([^)]*\)$/, "")}</span>
+                  {(t.id === "tickers" || t.id === "actions") && (
+                    <span
+                      dir="ltr"
+                      className={`font-mono text-[10px] ${
+                        active ? "text-white/90" : "text-slate-500"
+                      }`}
+                    >
+                      {t.id === "tickers" ? "$" : ">"}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -668,11 +688,12 @@ export function CommandPalette({ open, onClose, assets }: CommandPaletteProps) {
         </div>
 
         {/* Grouped Command List */}
-        <div
-          id="quintal-cmd-list"
-          role="listbox"
-          className="max-h-[min(56vh,420px)] overflow-y-auto px-2 py-2"
-        >
+        <div className="relative">
+          <div
+            id="quintal-cmd-list"
+            role="listbox"
+            className="q-dark-scroll max-h-[min(56vh,420px)] overflow-y-auto px-2 pb-5 pt-2"
+          >
           {flatItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Command className="h-7 w-7 text-slate-600" />
@@ -691,11 +712,17 @@ export function CommandPalette({ open, onClose, assets }: CommandPaletteProps) {
             sections.map((section) => (
               <div key={section.group} className="mb-2 last:mb-0">
                 <div className="flex items-center justify-between px-3 py-1.5">
-                  <span className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  <span
+                    className={`flex items-center gap-1.5 font-semibold text-slate-400 ${
+                      isAr
+                        ? "text-[11px] tracking-normal"
+                        : "font-mono text-[10px] uppercase tracking-wider"
+                    }`}
+                  >
                     {section.group === "recent" && <Clock className="h-3 w-3 text-q-azure" />}
                     {section.label}
                   </span>
-                  <span className="font-mono text-[10px] text-slate-600">
+                  <span className="font-mono text-[10px] tabular-nums text-slate-400/80">
                     {section.rows.length}
                   </span>
                 </div>
@@ -787,8 +814,14 @@ export function CommandPalette({ open, onClose, assets }: CommandPaletteProps) {
           )}
         </div>
 
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-[#0B0F14] to-transparent"
+          />
+        </div>
+
         {/* Tactile Keycap Footer Bar (36px) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-q-obsidianBorder bg-white/[0.02] px-4 py-2 text-[10.5px] text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-q-obsidianBorder bg-[#0F151D] px-4 py-2 text-[10.5px] text-slate-400">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <kbd
@@ -828,8 +861,9 @@ export function CommandPalette({ open, onClose, assets }: CommandPaletteProps) {
             </span>
           </div>
 
-          <span className="font-mono text-[10px] text-slate-500">
-            {flatItems.length} {isAr ? "أمر متاح" : "commands"}
+          <span className="inline-flex items-center gap-1 text-[10.5px] tracking-normal text-slate-400">
+            <span className="font-mono tabular-nums text-q-powder/90">{flatItems.length}</span>
+            <span>{isAr ? "أمر متاح" : "commands"}</span>
           </span>
         </div>
       </div>

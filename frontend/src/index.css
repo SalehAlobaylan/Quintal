@@ -60,6 +60,27 @@
   ::-webkit-scrollbar-thumb:hover {
     background: #92C2F4;
   }
+
+  /* Obsidian dark scrollbars (Command Palette, code bays, dark popovers) */
+  .q-dark-scroll {
+    color-scheme: dark;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+  }
+  .q-dark-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .q-dark-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .q-dark-scroll::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.26);
+    border-radius: 9999px;
+  }
+  .q-dark-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(184, 217, 248, 0.45);
+  }
 }
 
 @layer components {
