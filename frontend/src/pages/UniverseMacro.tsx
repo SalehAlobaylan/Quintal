@@ -19,6 +19,7 @@ import {
 } from "recharts";
 import { api } from "@/api/client";
 import { CandlestickChart } from "@/components/charts/CandlestickChart";
+import { EconomicsLabPanel } from "@/components/economics/EconomicsLabPanel";
 import { ChartPlainNarrative, Explainable } from "@/components/explain/Explainable";
 import { MacroCycleClock } from "@/components/visuals/MacroCycleClock";
 import { MarketUniverseCanvas } from "@/components/visuals/MarketUniverseCanvas";
@@ -312,6 +313,8 @@ export function UniverseMacro() {
       ) : (
         /* MACROECONOMICS VIEW */
         <div className="space-y-5">
+          <EconomicsLabPanel />
+
           <ChartPlainNarrative
             conceptId="macro_clock"
             textAr="ساعة الدورة الاقتصادية تربط فائدة ساما (Repo) بسعر برنت لتحديد ما إذا كانت البيئة مواتية للبنوك أم للطاقة."

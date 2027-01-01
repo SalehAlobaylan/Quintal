@@ -283,3 +283,103 @@ class McpConnection(Base):
     discovered_tools: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CountryProfile(Base):
+    __tablename__ = "country_profiles"
+
+    iso3: Mapped[str] = mapped_column(String(8), primary_key=True)
+    name_en: Mapped[str] = mapped_column(String(128), nullable=False)
+    name_ar: Mapped[str] = mapped_column(String(128), nullable=False)
+    currency: Mapped[str] = mapped_column(String(8), nullable=False)
+    exchange_regime: Mapped[str] = mapped_column(String(32), nullable=False)
+    swf_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EconomicDocument(Base):
+    """Official economic reports (IMF Article IV, MoF Budgets, SAMA/Norges Bank) as SHA-256 assets."""
+
+    __tablename__ = "economic_documents"
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    sha256_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    country_iso3: Mapped[str] = mapped_column(
+        String(8), ForeignKey("country_profiles.iso3", ondelete="CASCADE"), nullable=False, index=True
+    )
+    publisher: Mapped[str] = mapped_column(String(64), nullable=False)
+    doc_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    title_en: Mapped[str] = mapped_column(String(255), nullable=False)
+    title_ar: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    publication_date: Mapped[date] = mapped_column(Date, nullable=False)
+    fiscal_year_label: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    language: Mapped[str] = mapped_column(String(16), nullable=False, default="en")
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    local_blob_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    extracted_assumptions: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    reconciliation_passed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    human_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    superseded_by_doc_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("economic_documents.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EconomicObservation(Base):
+    """Bitemporal macro observation separating valid_period, vintage_date, unit_code & gdp_scope."""
+
+    __tablename__ = "economic_observations"
+    __table_args__ = (
+        UniqueConstraint(
+            "country_iso3",
+            "indicator_code",
+            "period_start",
+            "vintage_date",
+            "gdp_scope",
+            "obs_status",
+            name="uq_econ_obs_bitemporal",
+        ),
+        Index("ix_econ_obs_country_ind_period", "country_iso3", "indicator_code", "period_start"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    country_iso3: Mapped[str] = mapped_column(
+        String(8), ForeignKey("country_profiles.iso3", ondelete="CASCADE"), nullable=False
+    )
+    indicator_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    period_start: Mapped[date] = mapped_column(Date, nullable=False)
+    period_end: Mapped[date] = mapped_column(Date, nullable=False)
+    frequency: Mapped[str] = mapped_column(String(8), nullable=False, default="Q")
+    value_numeric: Mapped[float] = mapped_column(Double, nullable=False)
+    unit_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    gdp_scope: Mapped[str] = mapped_column(String(24), nullable=False, default="total")
+    adjustment_flag: Mapped[str] = mapped_column(String(16), nullable=False, default="NSA")
+    obs_status: Mapped[str] = mapped_column(String(24), nullable=False, default="actual")
+    vintage_date: Mapped[date] = mapped_column(Date, nullable=False)
+    source_doc_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("economic_documents.id", ondelete="SET NULL"), nullable=True
+    )
+    source_page_no: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source_bbox: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PolicyEvent(Base):
+    """Dated fiscal/monetary/structural milestones for event-study & causal policy models."""
+
+    __tablename__ = "policy_events"
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    country_iso3: Mapped[str] = mapped_column(
+        String(8), ForeignKey("country_profiles.iso3", ondelete="CASCADE"), nullable=False, index=True
+    )
+    event_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    title_en: Mapped[str] = mapped_column(String(255), nullable=False)
+    title_ar: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source_doc_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("economic_documents.id", ondelete="SET NULL"), nullable=True
+    )
+    metadata_: Mapped[dict] = mapped_column("metadata", JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
