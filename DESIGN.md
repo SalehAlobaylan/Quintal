@@ -1,6 +1,6 @@
 # QUINTAL (قنطار) — Visual Identity & Design System (`DESIGN.md`)
 
-> **Status:** Locked v1.0 (2027-01-01)  
+> **Status:** Locked v2.1 (2027-01-01)  
 > **Scope:** Authoritative visual, brand, and UI governance for the Quintal (`قنطار`) Financial Markets & Economics Research Workbench (`frontend/`).  
 > **Rule:** Every frontend component, chart, page, and exported visual asset MUST strictly conform to this document. Zero inspiration or CSS tokens may be carried over from the archived legacy frontend.
 
@@ -138,7 +138,7 @@ Instead of a cramped legacy sidebar, Quintal uses a **floating, single-row top w
 - **Max Content Width:** `1440px` centered with `24px` horizontal padding (`16px` on compact screens).
 - **Bento Grid Gap:** `20px` between primary modules.
 - **Primary Asymmetric Split (Hero Row):** `8-column` luminous Frosted Mist canvas (`#F4F9FF`) paired with a `4-column` **Deep Obsidian (`#0B0F14`) Focal Anchor Card** on the end side.
-- **Strict Prohibition on Desktop Right-Side Drawers:** Keep inspector controls, parameter forms, and run details inline or in clean expandable panels—never slide-over desktop drawers covering charts.
+- **Strict Prohibition on Full-Height Side Drawers (Left or Right):** Never use edge-pinned, full-height slide-over side drawers (`fixed inset-0 ... justify-end` / `<aside>`). Keep primary controls inline and render every secondary utility surface (MCP Command Center, Data Sync & CSV Ingest, future inspectors) through the reusable **Origin-Aware Spatial Popover Engine (`AnchoredSurface`)** defined in Section 7.7.
 
 ---
 
@@ -185,6 +185,31 @@ Used for TASI sector liquidity hubs, portfolio weight distribution, and paramete
 6. **Loading & Empty States:**
    - Concentric pulsing orbital rings in `#B8D9F8` and `#2584F5`—never generic grey spinning wheels.
 
+### 7.7 Origin-Aware Spatial Popover Engine (`AnchoredSurface`)
+
+All secondary interactive panels across Quintal MUST use the reusable spatial popover primitive at `frontend/src/components/ui/AnchoredSurface.tsx` instead of edge-pinned side drawers:
+
+- **API & Trigger Contract:**
+  - Pointer triggers capture their exact screen coordinates via `captureAnchorRect(e.currentTarget)` and pass `anchorRect: AnchorRect | null` into `<AnchoredSurface open onClose anchorRect width maxHeight ariaLabel>`.
+  - Keyboard triggers (`⌘J`, `⌘K`, Command Palette actions) pass `anchorRect={null}` so the surface gracefully falls back to a centered spotlight modal.
+  - Global overlays are mutually exclusive (opening one closes the other).
+- **Viewport Geometry & Auto-Flip:**
+  - Centers horizontally on the trigger's midpoint and clamps cleanly within a `16px` viewport margin (`RTL` and `LTR` safe, with live `resize` tracking).
+  - Opens `12px` below the trigger by default (`spaceBelow >= 340` or `spaceBelow >= spaceAbove`) and automatically flips above the trigger when bottom space is constrained.
+  - Dynamically computes `maxAvailableHeight` so internal scroll areas never clip off-screen.
+- **Precision Vector Caret (`22×11` SVG):**
+  - Renders a smooth curved SVG caret (`#F4F9FF` fill, `#CDDCE8` hairline stroke) positioned at the clamped `originX` coordinate, tethering the floating surface visually to the exact clicked control.
+  - Automatically rotates `180°` (`-bottom-[10px] rotate-180`) when flipped above the trigger, and hides cleanly in centered keyboard-shortcut mode.
+- **GPU Motion Physics (`src/index.css`):**
+  - Sets `transform-origin` dynamically to `(${originX}px, ${originY}px)` so the panel blooms directly out of the clicked button rather than scaling from screen center.
+  - Animates **only GPU-composited `transform` and `opacity`** (`will-change: transform, opacity`):
+    - **Enter (`.q-pop-enter`):** `230ms cubic-bezier(0.22, 1, 0.36, 1)` from `translate3d(0, var(--q-pop-y), 0) scale(0.93)` and `opacity: 0` (never `ease-in` on enter).
+    - **Exit (`.q-pop-exit`):** `150ms cubic-bezier(0.4, 0, 1, 1)` back toward the trigger, with a `155ms` managed unmount lifecycle so exit physics finish before DOM removal.
+    - **Backdrop (`.q-backdrop-enter` / `.q-backdrop-exit`):** Soft `bg-q-obsidian/28 backdrop-blur-[3px]` (`180ms` in / `145ms` out).
+    - **Origin Halo (`.q-origin-ripple`):** `340ms` expanding `#2584F5` translucent pulse ring centered on the clicked trigger.
+    - **Tactile Press:** Subtle `button:active:not(:disabled) { transform: scale(0.98); }` feedback.
+    - **Accessibility:** `Esc` dismissal, `role="dialog"`, `aria-modal="true"`, and full `@media (prefers-reduced-motion: reduce)` collapse to `1ms` / `transform: none`.
+
 ---
 
 ## 8. Non-Traditional 3-Mode Hybrid Architecture (v2.0 — Locked)
@@ -196,16 +221,18 @@ To eliminate traditional 8-tab CRUD fragmentation and cold-start anxiety, Quinta
 | **`pages/ResearchStudio.tsx`** | **Reactive Split-Stage Studio** (Hex/Marimo + OpenBB): Start pane holds Hypothesis, Obsidian DSL/Python code bay, live reactive parameter sliders with **Stale · Re-run** badge, and expandable **Canonical Quant Templates** (`01–08`). End pane holds the Deep Obsidian Strategy Alpha hero strip + fixed **In-Place Lenses** (`Equity & Candles`, `Trades`, `Robustness`, `Macro Regimes`). | `StrategyLab`, `ExperimentsLab`, `RobustnessLab`, `LearningTrack` |
 | **`pages/UniverseMacro.tsx`** | **Unified Market & Macro Input Layer**: Orbital Cluster Map (`dir="ltr"` SVG isolated for Arabic RTL safety) + Obsidian Active Asset card (`Open in Research Studio`) + TASI Watchlist + SAMA/CPI/Brent Macroeconomic series. Permanent sync/CSV forms are removed from the main viewport. | `DataHub`, `EconomicsLab` |
 | **`pages/CompareBriefs.tsx`** | **Synthesis & Research Briefs**: Fed by the persistent floating **Compare Tray**, offering multi-run normalized equity overlays, quantitative matrix with `BEST SHARPE` badge, and 1-click **4-format Research Brief export** (PDF / Markdown / LaTeX / CSV). | `CompareLab`, Report Export |
-| **`components/shell/McpCopilotDrawer.tsx`** | **Contextual Slide-Over MCP Copilot (`⌘J` / `MCP · PG OK`)**: Auto-attaches active ticker, SHA-256 snapshot, and mode as context chips; runs `quintal-mcp` tools inline and houses BYO-MCP connections in a secondary sub-tab. | `McpHub` |
-| **`components/shell/DataIngestDrawer.tsx`** | **On-Demand Data Sync & CSV Ingest Drawer**: Houses 1-click TASI bootstrap, `yfinance` historical sync, and custom researcher CSV upload without cluttering the research canvas. | Permanent DataHub Forms |
+| **`components/ui/AnchoredSurface.tsx`** | **Reusable Origin-Aware Spatial Popover Engine**: Universal floating surface primitive (`captureAnchorRect` + viewport clamping + auto-flip + SVG vector caret + GPU spring bloom) used by all secondary panels. | All full-height side drawers |
+| **`components/shell/McpCopilotDrawer.tsx`** | **Origin-Anchored MCP Command Center (`960×700`, `⌘J` / `MCP · PG`)**: Blooms from the clicked MCP button (or centered on `⌘J`); 2-pane interactive tool workbench with Smart Form/JSON toggle, 1-click AI agent setup (`Cursor`, `Claude Desktop`, `Gemini CLI`), and external BYO-MCP connections. | `McpHub` & legacy side drawer |
+| **`components/shell/DataIngestDrawer.tsx`** | **Origin-Anchored Data Sync & CSV Popover (`500×560`)**: Blooms from any Sync/Import trigger; clean 3-tab surface (`Sync Ticker` with TASI chips, `Seed TASI`, `Import CSV` dropzone). | Permanent DataHub forms & legacy side drawer |
 | **`data/demoSnapshot.ts`** | **Cold-Start TASI Demo Snapshot**: Automatically renders a live, interactive TASI dataset + sample backtests when PostgreSQL has `0` rows, paired with a non-intrusive banner to sync live Postgres data. | Empty `0 bars` screens |
 
 ---
 
 ## 9. Hard Prohibitions & BiDi Rules (Never Violate)
 
+- **No Full-Height Side Drawers (Left or Right):** Edge-pinned slide-over `<aside>` drawers (`fixed inset-0 ... justify-end`) are strictly banned across Quintal. Every secondary popover or command panel MUST use `<AnchoredSurface />` with `captureAnchorRect(e.currentTarget)`.
 - **No Stark `#FFFFFF` Full-Page Backgrounds:** Always ground the app in Ice Mist Blue (`#EAF4FF`) and Frosted Mist (`#F4F9FF`).
 - **No Rainbow Dashboards:** Stay strictly inside the Ice Mist / Powder Sky / Electric Azure / Obsidian family (muted semantic green/red exclusively for numeric deltas and pass/fail gates).
-- **No 8-Tab CRUD Fragmentation:** Keep top-level navigation strictly to the 3 researcher modes + persistent Context Pill + `⌘K` Command Palette + contextual drawers for secondary ops (`MCP` & `Data Ingest`).
+- **No 8-Tab CRUD Fragmentation:** Keep top-level navigation strictly to the 3 researcher modes + persistent Context Pill + `⌘K` Command Palette + origin-anchored spatial popovers for secondary ops (`MCP` & `Data Ingest`).
 - **Strict `<bdi dir="ltr">` BiDi Isolation:** Wrap every ticker (`2222.SR`, `^TASI.SR`), SHA-256 hash, negative percentage (`-8.64%`), code editor, and SVG cluster map in `dir="ltr"` / `<bdi>` so Arabic RTL never reverses tickers (`SR.2222`) or flips SVG `textAnchor` labels into nodes.
 - **No Legacy Carryover:** Do not reuse any color, gradient, shadow, sidebar, or card markup from `archive/lovable-v1`.
