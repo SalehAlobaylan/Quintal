@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,8 +22,9 @@ from app.api.v1.schemas import (
 from app.core.database import get_db
 from app.data.macro_providers import load_macro_series_pd, sync_macro_series
 from app.data.service import load_candles_df, sync_asset_candles
-from app.db.models import ExperimentRun, ResearchJob, RobustnessResult, StrategyVersion
+from app.db.models import Asset, ExperimentRun, MarketCandle, ResearchJob, RobustnessResult, StrategyVersion
 from app.engine.backtester import BacktestConfig
+from app.engine.market_structure import compute_market_structure
 from app.engine.econometrics import (
     compute_correlation_matrix,
     detect_regimes_and_attribute,
@@ -36,6 +37,58 @@ from app.engine.robustness import (
 )
 
 router = APIRouter(prefix="/api/v1", tags=["analytics-robustness-econometrics"])
+
+
+@router.get("/analytics/market-structure")
+async def market_structure_endpoint(
+    benchmark: str = Query(default="^TASI.SR"),
+    slices: int = Query(default=11, ge=2, le=24),
+    timeframe: str = Query(default="1d"),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Compute live Relative Rotation, Mantegna MST, Beeswarm metrics, and Regime Replay slices from PostgreSQL OHLCV."""
+    assets_res = await db.execute(select(Asset).order_by(Asset.exchange, Asset.ticker))
+    assets = list(assets_res.scalars().all())
+    if len(assets) < 2:
+        return {"source": "empty", "benchmark": benchmark, "snapshot_hash": None, "tickers": [], "slices": []}
+
+    candles_by_ticker: dict[str, pd.DataFrame] = {}
+    for asset in assets[:12]:
+        rows = (
+            await db.execute(
+                select(
+                    MarketCandle.ts,
+                    MarketCandle.open,
+                    MarketCandle.high,
+                    MarketCandle.low,
+                    MarketCandle.close,
+                    MarketCandle.volume,
+                )
+                .where(MarketCandle.asset_id == asset.id, MarketCandle.timeframe == timeframe)
+                .order_by(MarketCandle.ts.asc())
+            )
+        ).all()
+        if len(rows) >= 20:
+            df = pd.DataFrame(
+                [
+                    {
+                        "ts": r.ts,
+                        "open": float(r.open),
+                        "high": float(r.high),
+                        "low": float(r.low),
+                        "close": float(r.close),
+                        "volume": float(r.volume),
+                    }
+                    for r in rows
+                ]
+            ).set_index("ts")
+            candles_by_ticker[asset.ticker] = df
+
+    return compute_market_structure(
+        candles_by_ticker=candles_by_ticker,
+        benchmark_ticker=benchmark.strip().upper(),
+        num_slices=slices,
+    )
 
 
 @router.post("/analytics/compare")

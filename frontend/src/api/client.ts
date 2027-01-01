@@ -261,6 +261,37 @@ export interface EventStudyResponse {
   series: { day: number; aar_pct: number; car_pct: number }[];
 }
 
+export interface MarketStructureAssetMetrics {
+  rs_ratio: number;
+  rs_momentum: number;
+  return_pct: number;
+  volatility_pct: number;
+  liquidity_ratio: number;
+  weight: number;
+}
+
+export interface MarketStructureMstEdge {
+  source: string;
+  target: string;
+  rho: number;
+  distance: number;
+}
+
+export interface MarketStructureSlice {
+  date: string;
+  label: string;
+  assets: Record<string, MarketStructureAssetMetrics>;
+  mst_edges: MarketStructureMstEdge[];
+}
+
+export interface MarketStructureResponse {
+  source: "postgres" | "empty";
+  benchmark: string;
+  snapshot_hash: string | null;
+  tickers: string[];
+  slices: MarketStructureSlice[];
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (!res.ok) {
@@ -389,6 +420,10 @@ export const api = {
     }),
 
   // Phase 2: Compare, Robustness & Econometrics
+  getMarketStructure: (benchmark = "^TASI.SR", slices = 11) =>
+    request<MarketStructureResponse>(
+      `/api/v1/analytics/market-structure?benchmark=${encodeURIComponent(benchmark)}&slices=${slices}`
+    ),
   compareRuns: (run_ids: string[]) =>
     request<CompareRunsResponse>("/api/v1/analytics/compare", {
       method: "POST",

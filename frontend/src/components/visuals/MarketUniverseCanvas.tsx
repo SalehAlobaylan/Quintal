@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
+  Database,
   GitBranch,
   Orbit,
   Pause,
@@ -9,7 +11,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
-import type { Asset } from "@/api/client";
+import { api, type Asset } from "@/api/client";
 import { OrbitalClusterMap } from "@/components/brand/OrbitalClusterMap";
 
 export type MarketLens = "orbital" | "rotation" | "mst" | "beeswarm";
@@ -100,15 +102,36 @@ export function MarketUniverseCanvas({
   const [beeswarmMetric, setBeeswarmMetric] = useState<BeeswarmMetric>("return_pct");
   const [hoveredTicker, setHoveredTicker] = useState<string | null>(null);
 
-  const isReplay = timeIdx < REGIME_DATES.length - 1;
-  const activeRegime = REGIME_DATES[timeIdx];
+  const { data: liveStructure } = useQuery({
+    queryKey: ["market-structure"],
+    queryFn: () => api.getMarketStructure("^TASI.SR", 11),
+    retry: false,
+  });
+
+  const isLivePostgres =
+    liveStructure?.source === "postgres" && (liveStructure.slices?.length ?? 0) >= 2;
+  const sliceCount = isLivePostgres ? liveStructure!.slices.length : REGIME_DATES.length;
+  const safeTimeIdx = Math.min(timeIdx, sliceCount - 1);
+  const isReplay = safeTimeIdx < sliceCount - 1;
+  const liveSlice = isLivePostgres ? liveStructure!.slices[safeTimeIdx] : null;
+  const activeRegime = isLivePostgres
+    ? {
+        label: liveSlice?.date ?? liveSlice?.label ?? "Latest",
+        tagAr: `بيانات Postgres الحية · ${liveSlice?.label ?? ""}`,
+        tagEn: `Live Postgres OHLCV · ${liveSlice?.label ?? ""}`,
+      }
+    : REGIME_DATES[safeTimeIdx];
   const visibleAssets = useMemo(() => assets.slice(0, 6), [assets]);
+
+  useEffect(() => {
+    if (timeIdx >= sliceCount) setTimeIdx(sliceCount - 1);
+  }, [sliceCount, timeIdx]);
 
   useEffect(() => {
     if (!isPlaying) return;
     const timer = window.setInterval(() => {
       setTimeIdx((prev) => {
-        if (prev >= REGIME_DATES.length - 1) {
+        if (prev >= sliceCount - 1) {
           setIsPlaying(false);
           return prev;
         }
@@ -116,7 +139,25 @@ export function MarketUniverseCanvas({
       });
     }, 950);
     return () => window.clearInterval(timer);
-  }, [isPlaying]);
+  }, [isPlaying, sliceCount]);
+
+  const resolveSnapshot = (ticker: string, idx: number): SnapshotPoint => {
+    if (isLivePostgres) {
+      const sl = liveStructure!.slices[Math.max(0, Math.min(sliceCount - 1, idx))];
+      const m = sl?.assets?.[ticker];
+      if (m) {
+        return {
+          rsRatio: m.rs_ratio,
+          rsMomentum: m.rs_momentum,
+          returnPct: m.return_pct,
+          volatilityPct: m.volatility_pct,
+          liquidityRatio: m.liquidity_ratio,
+          weight: m.weight,
+        };
+      }
+    }
+    return getAssetSnapshot(ticker, idx);
+  };
 
   const totalBars = visibleAssets.reduce((sum, a) => sum + a.bar_count, 0);
 
@@ -124,7 +165,7 @@ export function MarketUniverseCanvas({
   const orbitalNodes = useMemo(
     () =>
       visibleAssets.map((a) => {
-        const snap = getAssetSnapshot(a.ticker, timeIdx);
+        const snap = resolveSnapshot(a.ticker, safeTimeIdx);
         return {
           id: a.ticker,
           label: `${a.name_en} (${a.ticker})`,
@@ -138,7 +179,7 @@ export function MarketUniverseCanvas({
           highlight: a.ticker === selectedTicker,
         };
       }),
-    [visibleAssets, timeIdx, isReplay, totalBars, selectedTicker]
+    [visibleAssets, safeTimeIdx, isReplay, totalBars, selectedTicker, isLivePostgres, liveStructure]
   );
 
   // MST Prim's Algorithm over correlation distance d = sqrt(2 * (1 - rho))
@@ -153,37 +194,51 @@ export function MarketUniverseCanvas({
       { x: 665, y: 234 },
       { x: 460, y: 282 },
     ];
-    const inTree = new Set<number>([0]);
-    const edges: { from: number; to: number; rho: number; dist: number }[] = [];
+    const tickerIdx = new Map(visibleAssets.map((a, i) => [a.ticker, i]));
+    let edges: { from: number; to: number; rho: number; dist: number }[] = [];
 
-    while (inTree.size < n) {
-      let best: { from: number; to: number; rho: number; dist: number } | null = null;
-      for (const u of inTree) {
-        for (let v = 0; v < n; v++) {
-          if (inTree.has(v)) continue;
-          const rho = computePairCorrelation(visibleAssets[u].ticker, visibleAssets[v].ticker, timeIdx);
-          const dist = Math.sqrt(2 * (1 - rho));
-          if (!best || dist < best.dist) best = { from: u, to: v, rho, dist };
+    if (isLivePostgres && liveSlice?.mst_edges?.length) {
+      edges = liveSlice.mst_edges
+        .map((e) => ({
+          from: tickerIdx.get(e.source) ?? -1,
+          to: tickerIdx.get(e.target) ?? -1,
+          rho: e.rho,
+          dist: e.distance,
+        }))
+        .filter((e) => e.from >= 0 && e.to >= 0);
+    }
+
+    if (edges.length === 0) {
+      const inTree = new Set<number>([0]);
+      while (inTree.size < n) {
+        let best: { from: number; to: number; rho: number; dist: number } | null = null;
+        for (const u of inTree) {
+          for (let v = 0; v < n; v++) {
+            if (inTree.has(v)) continue;
+            const rho = computePairCorrelation(visibleAssets[u].ticker, visibleAssets[v].ticker, safeTimeIdx);
+            const dist = Math.sqrt(2 * (1 - rho));
+            if (!best || dist < best.dist) best = { from: u, to: v, rho, dist };
+          }
         }
+        if (!best) break;
+        inTree.add(best.to);
+        edges.push(best);
       }
-      if (!best) break;
-      inTree.add(best.to);
-      edges.push(best);
     }
 
     const nodes = visibleAssets.map((a, idx) => ({
       asset: a,
       x: coords[idx]?.x ?? 460,
       y: coords[idx]?.y ?? 160,
-      snap: getAssetSnapshot(a.ticker, timeIdx),
+      snap: resolveSnapshot(a.ticker, safeTimeIdx),
     }));
     return { nodes, edges };
-  }, [visibleAssets, timeIdx]);
+  }, [visibleAssets, safeTimeIdx, isLivePostgres, liveSlice, liveStructure]);
 
   // Beeswarm exact perpendicular dodging (never distorts quantitative X)
   const beeswarmLayout = useMemo(() => {
     const items = visibleAssets.map((a) => {
-      const snap = getAssetSnapshot(a.ticker, timeIdx);
+      const snap = resolveSnapshot(a.ticker, safeTimeIdx);
       const val =
         beeswarmMetric === "return_pct"
           ? snap.returnPct
@@ -225,7 +280,7 @@ export function MarketUniverseCanvas({
     const sortedVals = [...vals].sort((a, b) => a - b);
     const median = sortedVals[Math.floor(sortedVals.length / 2)] ?? 0;
     return { placed, minVal, maxVal, xScale, median };
-  }, [visibleAssets, timeIdx, beeswarmMetric]);
+  }, [visibleAssets, safeTimeIdx, beeswarmMetric, isLivePostgres, liveStructure]);
 
   const lensTabs: { id: MarketLens; labelAr: string; labelEn: string; icon: typeof Orbit }[] = [
     { id: "orbital", labelAr: "عناقيد مدارية", labelEn: "Orbital Clusters", icon: Orbit },
@@ -259,22 +314,30 @@ export function MarketUniverseCanvas({
           })}
         </div>
 
-        {isReplay && (
-          <div className="flex items-center gap-2 rounded-full border border-q-warning/40 bg-q-warningBg px-3 py-1 font-mono text-[11px] font-semibold text-q-warning">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-q-warning" />
-            <bdi dir="ltr">REPLAY · {activeRegime.label}</bdi>
-            <button
-              onClick={() => {
-                setIsPlaying(false);
-                setTimeIdx(REGIME_DATES.length - 1);
-              }}
-              className="ms-1 inline-flex items-center gap-1 rounded-full bg-q-obsidian px-2 py-0.5 text-[10px] text-q-surface hover:bg-q-azure"
-            >
-              <RotateCcw className="h-2.5 w-2.5" />
-              {isAr ? "الأحدث" : "Latest"}
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {isLivePostgres && (
+            <div className="flex items-center gap-1.5 rounded-full border border-q-positive/30 bg-q-positiveBg px-3 py-1 font-mono text-[10.5px] font-semibold text-q-positive">
+              <Database className="h-3 w-3" />
+              <bdi dir="ltr">LIVE POSTGRES · #{liveStructure?.snapshot_hash}</bdi>
+            </div>
+          )}
+          {isReplay && (
+            <div className="flex items-center gap-2 rounded-full border border-q-warning/40 bg-q-warningBg px-3 py-1 font-mono text-[11px] font-semibold text-q-warning">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-q-warning" />
+              <bdi dir="ltr">REPLAY · {activeRegime.label}</bdi>
+              <button
+                onClick={() => {
+                  setIsPlaying(false);
+                  setTimeIdx(sliceCount - 1);
+                }}
+                className="ms-1 inline-flex items-center gap-1 rounded-full bg-q-obsidian px-2 py-0.5 text-[10px] text-q-surface hover:bg-q-azure"
+              >
+                <RotateCcw className="h-2.5 w-2.5" />
+                {isAr ? "الأحدث" : "Latest"}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* LENS 1: SIGNATURE ORBITAL LIQUIDITY CLUSTER MAP (PRESERVED!) */}
@@ -354,8 +417,8 @@ export function MarketUniverseCanvas({
                 .map((asset) => {
                   const trailLen = 6;
                   const pts = Array.from({ length: trailLen }, (_, k) => {
-                    const t = Math.max(0, timeIdx - (trailLen - 1 - k));
-                    const s = getAssetSnapshot(asset.ticker, t);
+                    const t = Math.max(0, safeTimeIdx - (trailLen - 1 - k));
+                    const s = resolveSnapshot(asset.ticker, t);
                     const x = 460 + (s.rsRatio - 100) * 68;
                     const y = 164 - (s.rsMomentum - 100) * 30;
                     return { x, y, s };
@@ -714,7 +777,7 @@ export function MarketUniverseCanvas({
       <div className="q-card flex flex-wrap items-center gap-3 px-4 py-2.5">
         <button
           onClick={() => {
-            if (timeIdx >= REGIME_DATES.length - 1) setTimeIdx(0);
+            if (safeTimeIdx >= sliceCount - 1) setTimeIdx(0);
             setIsPlaying((p) => !p);
           }}
           className="flex h-8 w-8 items-center justify-center rounded-full bg-q-obsidian text-q-surface transition hover:bg-q-azure"
@@ -729,16 +792,16 @@ export function MarketUniverseCanvas({
               {isAr ? activeRegime.tagAr : activeRegime.tagEn}
             </span>
             <span dir="ltr" className="font-mono text-[10.5px] font-semibold text-q-azureDeep">
-              {activeRegime.label} ({timeIdx + 1}/{REGIME_DATES.length})
+              {activeRegime.label} ({safeTimeIdx + 1}/{sliceCount})
             </span>
           </div>
           <input
             dir="ltr"
             type="range"
             min={0}
-            max={REGIME_DATES.length - 1}
+            max={sliceCount - 1}
             step={1}
-            value={timeIdx}
+            value={safeTimeIdx}
             onChange={(e) => {
               setIsPlaying(false);
               setTimeIdx(Number(e.target.value));
