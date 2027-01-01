@@ -20,6 +20,11 @@ import {
 } from "recharts";
 import { api, type LearningModule, type LearningPlaygroundResponse } from "@/api/client";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
+import {
+  FALLBACK_LEARNING_MODULES,
+  simulateLocalLearningPlayground,
+} from "@/data/learningFallback";
 
 function difficultyBadge(diff: string): string {
   if (diff === "beginner") return "bg-q-positiveBg text-q-positive";
@@ -30,12 +35,16 @@ function difficultyBadge(diff: string): string {
 export function LearningTrack() {
   const { lang } = useLanguage();
   const isAr = lang === "ar";
+  const { setActiveMode, setActiveTicker, setLearningModalOpen } = useWorkspace();
   const qc = useQueryClient();
 
-  const { data: modules = [] } = useQuery({
+  const { data: apiModules } = useQuery({
     queryKey: ["learning-modules"],
     queryFn: api.listLearningModules,
+    retry: false,
   });
+  const isOfflineDemo = !apiModules || apiModules.length === 0;
+  const modules = isOfflineDemo ? FALLBACK_LEARNING_MODULES : apiModules;
 
   const [selectedSlug, setSelectedSlug] = useState<string>("dual-sma-crossover");
   const activeMod: LearningModule | undefined =
@@ -46,6 +55,7 @@ export function LearningTrack() {
   const [endDate, setEndDate] = useState("2025-12-31");
   const [params, setParams] = useState<Record<string, number>>({});
   const [result, setResult] = useState<LearningPlaygroundResponse | null>(null);
+  const [resultSource, setResultSource] = useState<"live" | "local">("live");
   const [clonedNotice, setClonedNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -63,28 +73,49 @@ export function LearningTrack() {
   }, [activeMod?.slug]);
 
   const runMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async (): Promise<{ data: LearningPlaygroundResponse; source: "live" | "local" }> => {
       if (!activeMod) throw new Error("No module selected");
-      return api.runLearningPlayground({
-        slug: activeMod.slug,
-        ticker,
-        start_date: startDate,
-        end_date: endDate,
-        params,
-        auto_sync_data: true,
-      });
+      try {
+        const live = await api.runLearningPlayground({
+          slug: activeMod.slug,
+          ticker,
+          start_date: startDate,
+          end_date: endDate,
+          params,
+          auto_sync_data: true,
+        });
+        return { data: live, source: "live" };
+      } catch {
+        return {
+          data: simulateLocalLearningPlayground(activeMod, ticker, startDate, endDate, params),
+          source: "local",
+        };
+      }
     },
-    onSuccess: (d) => {
-      setResult(d);
+    onSuccess: ({ data, source }) => {
+      setResult(data);
+      setResultSource(source);
       setErrorMsg(null);
     },
     onError: (e: Error) => setErrorMsg(e.message),
   });
 
   const cloneMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!activeMod) throw new Error("No module selected");
-      return api.cloneLearningModule(activeMod.slug, { params });
+      try {
+        return await api.cloneLearningModule(activeMod.slug, { params });
+      } catch {
+        setActiveTicker(ticker);
+        setActiveMode("studio");
+        setLearningModalOpen(false);
+        return {
+          strategy_id: "local",
+          strategy_version_id: "local",
+          name: isAr ? activeMod.title_ar : activeMod.title_en,
+          mode: activeMod.mode,
+        };
+      }
     },
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["strategies"] });
@@ -327,6 +358,18 @@ export function LearningTrack() {
 
                 {result && (
                   <div className="space-y-4 pt-2">
+                    {resultSource === "local" && (
+                      <div className="flex items-center justify-between rounded-inner border border-q-powder bg-q-subtle/75 px-3 py-2 text-[11px] text-q-obsidian">
+                        <span>
+                          {isAr
+                            ? "محاكاة تفاعلية فورية (وضع العرض المحلي) — تتجاوب لحظيًا مع كل تغيير في المنزلقات."
+                            : "Interactive local simulation (Demo Mode) — responds dynamically to every slider change."}
+                        </span>
+                        <span className="rounded-full bg-q-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-q-azureDeep">
+                          DEMO SIM
+                        </span>
+                      </div>
+                    )}
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                       {[
                         {
