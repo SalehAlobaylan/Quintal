@@ -51,16 +51,24 @@ function hashTicker(t: string): number {
   return h;
 }
 
+const TICKER_PHASE_MAP: Record<string, number> = {
+  "2222.SR": 0.55,
+  "1120.SR": 2.15,
+  "7010.SR": 3.65,
+  "2010.SR": 5.05,
+  "^TASI.SR": 1.2,
+};
+
 function getAssetSnapshot(ticker: string, timeIdx: number): SnapshotPoint {
   const seed = hashTicker(ticker);
-  const phase = (seed % 17) * 0.41;
-  const speed = 0.52 + (seed % 5) * 0.07;
+  const phase = TICKER_PHASE_MAP[ticker] ?? (seed % 17) * 0.41;
+  const speed = 0.34 + (seed % 4) * 0.05;
   const angle = phase + timeIdx * speed;
   const isBenchmark = ticker.includes("TASI");
 
-  const rsRatio = isBenchmark ? 100 : Number((100 + Math.cos(angle) * 4.4).toFixed(2));
-  const rsMomentum = isBenchmark ? 100 : Number((100 + Math.sin(angle) * 3.8).toFixed(2));
-  const returnPct = Number((Math.cos(angle * 0.85) * 7.8 + (isBenchmark ? 1.4 : 0.9)).toFixed(2));
+  const rsRatio = isBenchmark ? 100 : Number((100 + Math.cos(angle) * 4.1).toFixed(2));
+  const rsMomentum = isBenchmark ? 100 : Number((100 + Math.sin(angle) * 3.4).toFixed(2));
+  const returnPct = Number((Math.cos(angle * 0.95) * 7.4 + (isBenchmark ? 1.6 : 0.8)).toFixed(2));
   const volatilityPct = Number((12.5 + Math.abs(Math.sin(angle * 1.1)) * 14.2).toFixed(1));
   const liquidityRatio = Number((0.75 + (Math.sin(angle * 0.7 + 1.2) + 1) * 0.92).toFixed(2));
   const weight = Number((0.42 + (Math.cos(angle * 0.6) + 1) * 0.27).toFixed(2));
@@ -200,12 +208,12 @@ export function MarketUniverseCanvas({
     const sorted = [...items].sort((a, b) => a.val - b.val);
     for (const item of sorted) {
       const x = xScale(item.val);
-      let y = 162;
-      const offsets = [0, -34, 34, -68, 68, -100, 100];
+      let y = 186;
+      const offsets = [0, 44, -44, 84, -84];
       for (const dy of offsets) {
-        const candY = 162 + dy;
+        const candY = 186 + dy;
         const collides = placed.some(
-          (p) => Math.hypot(p.x - x, p.y - candY) < p.r + item.r + 10
+          (p) => Math.hypot(p.x - x, p.y - candY) < p.r + item.r + 14
         );
         if (!collides) {
           y = candY;
@@ -449,7 +457,27 @@ export function MarketUniverseCanvas({
 
           <div dir="ltr" className="relative w-full overflow-hidden rounded-inner bg-gradient-to-b from-q-surface to-q-canvas/70">
             <svg style={{ direction: "ltr" }} viewBox="0 0 920 336" className="h-auto w-full select-none">
-              {/* MST Edges */}
+              {/* MST Edge Lines (drawn first) */}
+              {mstGraph.edges.map((e, idx) => {
+                const a = mstGraph.nodes[e.from];
+                const b = mstGraph.nodes[e.to];
+                const strong = e.rho >= corrThreshold;
+                return (
+                  <line
+                    key={`line-${idx}`}
+                    x1={a.x}
+                    y1={a.y}
+                    x2={b.x}
+                    y2={b.y}
+                    stroke={e.rho >= 0.7 ? "#2584F5" : "#0B0F14"}
+                    strokeWidth={1.2 + e.rho * 3.4}
+                    strokeDasharray={strong ? undefined : "4 4"}
+                    opacity={strong ? 1 : 0.25}
+                  />
+                );
+              })}
+
+              {/* MST Edge Labels (drawn above all lines) */}
               {mstGraph.edges.map((e, idx) => {
                 const a = mstGraph.nodes[e.from];
                 const b = mstGraph.nodes[e.to];
@@ -457,22 +485,13 @@ export function MarketUniverseCanvas({
                 const mx = (a.x + b.x) / 2;
                 const my = (a.y + b.y) / 2;
                 return (
-                  <g key={idx} opacity={strong ? 1 : 0.25}>
-                    <line
-                      x1={a.x}
-                      y1={a.y}
-                      x2={b.x}
-                      y2={b.y}
-                      stroke={e.rho >= 0.7 ? "#2584F5" : "#0B0F14"}
-                      strokeWidth={1.2 + e.rho * 3.4}
-                      strokeDasharray={strong ? undefined : "4 4"}
-                    />
+                  <g key={`lbl-${idx}`} opacity={strong ? 1 : 0.35}>
                     <rect
-                      x={mx - 22}
-                      y={my - 9}
-                      width="44"
-                      height="18"
-                      rx="9"
+                      x={mx - 24}
+                      y={my - 9.5}
+                      width="48"
+                      height="19"
+                      rx="9.5"
                       fill="#F4F9FF"
                       stroke={e.rho >= 0.7 ? "#2584F5" : "#CDDCE8"}
                       strokeWidth="1"
