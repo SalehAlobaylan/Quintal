@@ -266,6 +266,7 @@ def solve_dsa_fiscal(
     real_gdp_growth_pct: float = 4.4,
     primary_balance_gdp: float = -2.1,
     stock_flow_adj_gdp: float = 0.5,
+    amortization_rate_pct: float = 12.0,
     horizon_years: int = 10,
     rate_vol_pct: float = 1.1,
     growth_vol_pct: float = 1.8,
@@ -273,9 +274,11 @@ def solve_dsa_fiscal(
     iterations: int = 1000,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Sovereign Debt Sustainability Analysis (DSA) with 1,000-path Monte Carlo fan chart.
+    """Sovereign Debt Sustainability Analysis (IMF SRDSF style) with 1,000-path Monte Carlo,
+    Gross Financing Needs (GFN) liquidity risk, and exact (r-g) snowball decomposition.
 
     Law of motion: d_t = ((1 + r_t) / (1 + g_t)) * d_{t-1} - pb_t + sfa_t
+    Gross Financing Needs: GFN_t = (r + amortization_rate) * d_{t-1} - pb_t
     """
     params = {
         "initial_debt_gdp": initial_debt_gdp,
@@ -283,6 +286,7 @@ def solve_dsa_fiscal(
         "real_gdp_growth_pct": real_gdp_growth_pct,
         "primary_balance_gdp": primary_balance_gdp,
         "stock_flow_adj_gdp": stock_flow_adj_gdp,
+        "amortization_rate_pct": amortization_rate_pct,
         "horizon_years": horizon_years,
         "rate_vol_pct": rate_vol_pct,
         "growth_vol_pct": growth_vol_pct,
@@ -293,15 +297,37 @@ def solve_dsa_fiscal(
 
     r = real_interest_rate_pct / 100.0
     g = real_gdp_growth_pct / 100.0
+    amort = amortization_rate_pct / 100.0
     r_minus_g = real_interest_rate_pct - real_gdp_growth_pct
     debt_stabilizing_pb = ((r - g) / max(1.0 + g, 0.2)) * initial_debt_gdp
 
-    # Deterministic baseline path
+    # Deterministic baseline path + exact snowball decomposition + GFN liquidity path
     det_path = [initial_debt_gdp]
-    for _ in range(horizon_years):
+    decomposition = []
+    gfn_path = []
+    for y in range(1, horizon_years + 1):
         prev = det_path[-1]
-        nxt = ((1.0 + r) / max(1.0 + g, 0.2)) * prev - primary_balance_gdp + stock_flow_adj_gdp
-        det_path.append(max(0.0, nxt))
+        snowball = ((r - g) / max(1.0 + g, 0.2)) * prev
+        pb_contrib = -primary_balance_gdp
+        sfa_contrib = stock_flow_adj_gdp
+        nxt = max(0.0, prev + snowball + pb_contrib + sfa_contrib)
+        det_path.append(nxt)
+
+        interest_bill = max(0.0, r) * prev
+        amort_bill = amort * prev
+        gfn_y = max(0.0, interest_bill + amort_bill - primary_balance_gdp)
+        gfn_path.append(gfn_y)
+        decomposition.append(
+            {
+                "year_offset": y,
+                "snowball_rg": round(snowball, 2),
+                "primary_deficit": round(pb_contrib, 2),
+                "sfa": round(sfa_contrib, 2),
+                "gfn_gdp": round(gfn_y, 2),
+                "interest_gdp": round(interest_bill, 2),
+                "amortization_gdp": round(amort_bill, 2),
+            }
+        )
 
     # Vectorized correlated Monte Carlo fan chart (negative corr between growth & spreads)
     rng = np.random.default_rng(seed)
@@ -340,6 +366,30 @@ def solve_dsa_fiscal(
         )
 
     breach_prob = float(np.mean(np.max(paths, axis=1) > debt_ceiling_pct) * 100.0)
+    stabilize_prob = float(np.mean(paths[:, -1] <= paths[:, -2] + 0.15) * 100.0)
+    peak_gfn = max(gfn_path) if gfn_path else 0.0
+    avg_gfn = float(np.mean(gfn_path)) if gfn_path else 0.0
+    liquidity_tier = "low" if peak_gfn < 10.0 else "moderate" if peak_gfn <= 14.0 else "high"
+
+    # (r - g) sensitivity grid (-2pp to +3pp shift in r - g)
+    rg_sensitivity = []
+    for shift in [-2.0, -1.0, 0.0, 1.0, 2.0, 3.0]:
+        r_s = r + shift / 100.0
+        d_s = initial_debt_gdp
+        for _ in range(horizon_years):
+            d_s = max(
+                0.0,
+                ((1.0 + r_s) / max(1.0 + g, 0.2)) * d_s - primary_balance_gdp + stock_flow_adj_gdp,
+            )
+        pb_star_s = ((r_s - g) / max(1.0 + g, 0.2)) * initial_debt_gdp
+        rg_sensitivity.append(
+            {
+                "rg_pct": round(r_minus_g + shift, 2),
+                "shift_pp": shift,
+                "terminal_debt_gdp": round(d_s, 2),
+                "pb_star_gdp": round(pb_star_s, 2),
+            }
+        )
 
     return {
         "model": "sovereign_dsa",
@@ -352,13 +402,19 @@ def solve_dsa_fiscal(
             "terminal_debt_gdp_baseline": round(det_path[-1], 2),
             "terminal_debt_gdp_p90": fan_chart[-1]["p90"],
             "prob_breach_ceiling_pct": round(breach_prob, 1),
+            "prob_debt_stabilizes_pct": round(stabilize_prob, 1),
+            "peak_gfn_gdp": round(peak_gfn, 2),
+            "avg_gfn_gdp": round(avg_gfn, 2),
+            "liquidity_risk_tier": liquidity_tier,
             "sustainability_flag": "sustainable"
-            if breach_prob < 25.0 and det_path[-1] <= debt_ceiling_pct
+            if breach_prob < 25.0 and det_path[-1] <= debt_ceiling_pct and peak_gfn <= 14.0
             else "elevated_risk",
         },
         "fan_chart": fan_chart,
+        "decomposition": decomposition,
+        "rg_sensitivity": rg_sensitivity,
         "lucas_critique_note": (
-            "Sovereign debt accounting identity with stochastic (r, g) correlation; "
+            "Sovereign debt & GFN liquidity identity (IMF SRDSF style) with correlated (r, g) shocks; "
             "extreme debt ratios can trigger endogenous risk-premium jumps beyond linear shocks."
         ),
     }
@@ -485,6 +541,25 @@ def solve_solow_swan(
     # Golden rule savings rate equals capital share alpha
     k_gold = (alpha / max(effective_break_even, 1e-4)) ** (1.0 / (1.0 - alpha))
     c_gold = (1.0 - alpha) * (k_gold**alpha)
+    mpk_steady_pct = (alpha * (k_star ** (alpha - 1.0))) * 100.0
+    break_even_pct = effective_break_even * 100.0
+    conv_speed = (1.0 - alpha) * max(effective_break_even, 1e-4)
+    half_life_years = float(np.log(2.0) / conv_speed)
+
+    # Golden Rule consumption hump curve across savings rates 5% -> 70%
+    golden_rule_curve = []
+    for s_pct in range(5, 72, 3):
+        s_val = s_pct / 100.0
+        k_s = (s_val / max(effective_break_even, 1e-4)) ** (1.0 / (1.0 - alpha))
+        y_s = k_s**alpha
+        c_s = (1.0 - s_val) * y_s
+        golden_rule_curve.append(
+            {
+                "savings_rate_pct": s_pct,
+                "c_steady_state": round(c_s, 4),
+                "y_steady_state": round(y_s, 4),
+            }
+        )
 
     k = max(0.05, initial_k_ratio * k_star)
     denom = (1.0 + labor_growth) * (1.0 + tfp_growth)
@@ -513,9 +588,13 @@ def solve_solow_swan(
             "c_steady_state": round(c_star, 4),
             "golden_rule_savings_rate": round(alpha, 3),
             "c_golden_rule": round(c_gold, 4),
+            "mpk_steady_state_pct": round(mpk_steady_pct, 2),
+            "break_even_rate_pct": round(break_even_pct, 2),
+            "convergence_half_life_years": round(half_life_years, 1),
             "dynamically_inefficient": savings_rate > alpha,
         },
         "trajectory": path,
+        "golden_rule_curve": golden_rule_curve,
         "lucas_critique_note": (
             "Exogenous savings and TFP growth model; useful for long-run convergence and "
             "capital deepening diagnostics, not short-run demand shocks."

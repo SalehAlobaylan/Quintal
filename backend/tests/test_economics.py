@@ -56,6 +56,11 @@ def test_dsa_fiscal_sustainability_and_monte_carlo():
     assert stressed["summary"]["terminal_debt_gdp_baseline"] > benign["summary"]["terminal_debt_gdp_baseline"]
     assert stressed["summary"]["prob_breach_ceiling_pct"] > benign["summary"]["prob_breach_ceiling_pct"]
     assert len(benign["fan_chart"]) == 11
+    assert len(benign["decomposition"]) == 10
+    assert len(benign["rg_sensitivity"]) == 6
+    assert stressed["summary"]["peak_gfn_gdp"] > benign["summary"]["peak_gfn_gdp"]
+    assert benign["summary"]["liquidity_risk_tier"] in {"low", "moderate", "high"}
+    assert benign["summary"]["prob_debt_stabilizes_pct"] >= stressed["summary"]["prob_debt_stabilizes_pct"]
 
 
 def test_oil_fiscal_breakeven_sensitivity():
@@ -70,6 +75,10 @@ def test_solow_swan_golden_rule_detection():
     inefficient = solve_solow_swan(savings_rate=0.50, alpha=0.35)
     assert efficient["summary"]["dynamically_inefficient"] is False
     assert inefficient["summary"]["dynamically_inefficient"] is True
+    assert len(efficient["golden_rule_curve"]) >= 10
+    assert efficient["summary"]["convergence_half_life_years"] > 0
+    assert efficient["summary"]["mpk_steady_state_pct"] > efficient["summary"]["break_even_rate_pct"]
+    assert inefficient["summary"]["mpk_steady_state_pct"] < inefficient["summary"]["break_even_rate_pct"]
 
 
 def test_leontief_input_output_multipliers():

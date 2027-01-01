@@ -61,6 +61,7 @@ class DsaRequest(BaseModel):
     real_gdp_growth_pct: float = Field(default=4.4, ge=-10.0, le=15.0)
     primary_balance_gdp: float = Field(default=-2.1, ge=-20.0, le=20.0)
     stock_flow_adj_gdp: float = Field(default=0.5, ge=-10.0, le=10.0)
+    amortization_rate_pct: float = Field(default=12.0, ge=2.0, le=40.0)
     horizon_years: int = Field(default=10, ge=3, le=25)
     rate_vol_pct: float = Field(default=1.1, ge=0.1, le=5.0)
     growth_vol_pct: float = Field(default=1.8, ge=0.1, le=8.0)

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  Activity,
   AlertTriangle,
   Building2,
   CheckCircle2,
@@ -12,6 +13,7 @@ import {
   Loader2,
   Scale,
   ShieldCheck,
+  TrendingUp,
 } from "lucide-react";
 import {
   Area,
@@ -29,8 +31,17 @@ import {
   YAxis,
 } from "recharts";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { DsaLiquidityLab, SolowGrowthLab } from "./DsaSolowStudio";
 
-type EconLabTab = "dossiers" | "mundell" | "nk" | "oil_dsa" | "leontief" | "reconcile";
+type EconLabTab =
+  | "dossiers"
+  | "dsa"
+  | "solow"
+  | "mundell"
+  | "nk"
+  | "oil_dsa"
+  | "leontief"
+  | "reconcile";
 type UnitMode = "pct_gdp" | "per_capita_usd" | "nominal_usd" | "ppp_usd";
 
 interface DossierRow {
@@ -779,6 +790,8 @@ export function EconomicsLabPanel() {
 
   const tabs: { id: EconLabTab; icon: typeof Globe2; ar: string; en: string }[] = [
     { id: "dossiers", icon: Globe2, ar: "ملفات الدول والتقارير", en: "Country Dossiers" },
+    { id: "dsa", icon: Activity, ar: "الدين والسيولة (DSA)", en: "Debt & Liquidity (DSA)" },
+    { id: "solow", icon: TrendingUp, ar: "النمو والقاعدة الذهبية (Solow)", en: "Solow Golden Rule" },
     { id: "mundell", icon: Scale, ar: "ربط العملة مقابل التعويم", en: "Mundell-Fleming" },
     { id: "nk", icon: ShieldCheck, ar: "تايلور واستقرار التضخم", en: "NK 3-Eq & Taylor" },
     { id: "oil_dsa", icon: Flame, ar: "النفط والتعادل المالي", en: "Oil & SWF Rule" },
@@ -841,6 +854,12 @@ export function EconomicsLabPanel() {
           );
         })}
       </div>
+
+      {/* TAB: PUBLIC DEBT & LIQUIDITY (DSA FAN CHART) */}
+      {tab === "dsa" && <DsaLiquidityLab />}
+
+      {/* TAB: SOLOW-SWAN GROWTH & GOLDEN RULE */}
+      {tab === "solow" && <SolowGrowthLab />}
 
       {/* TAB 1: COUNTRY DOSSIERS & OFFICIAL REPORTS */}
       {tab === "dossiers" && (
