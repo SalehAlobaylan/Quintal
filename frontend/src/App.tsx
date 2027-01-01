@@ -17,6 +17,7 @@ import { PlaybookLauncher } from "@/components/explain/PlaybookLauncher";
 import { CommandPalette } from "@/components/shell/CommandPalette";
 import { CompareTrayDock } from "@/components/shell/CompareTrayDock";
 import { DataIngestDrawer } from "@/components/shell/DataIngestDrawer";
+import { LearningLabModal } from "@/components/shell/LearningLabModal";
 import { LearnMenu } from "@/components/shell/LearnMenu";
 import { McpCopilotDrawer } from "@/components/shell/McpCopilotDrawer";
 import { captureAnchorRect } from "@/components/ui/AnchoredSurface";
@@ -24,7 +25,6 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspace, type WorkbenchMode } from "@/contexts/WorkspaceContext";
 import { CompareBriefs } from "@/pages/CompareBriefs";
 import { InteractiveSystemGuide } from "@/pages/InteractiveSystemGuide";
-import { LearningTrack } from "@/pages/LearningTrack";
 import { ResearchStudio } from "@/pages/ResearchStudio";
 import { UniverseMacro } from "@/pages/UniverseMacro";
 import { Vision2030Lab } from "@/pages/Vision2030Lab";
@@ -48,8 +48,6 @@ export default function App() {
     compareTray,
     setMcpDrawerOpen,
     setIngestDrawerOpen,
-    learningModalOpen,
-    setLearningModalOpen,
   } = useWorkspace();
 
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -63,13 +61,11 @@ export default function App() {
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
         setMcpDrawerOpen(true, null);
-      } else if (e.key === "Escape") {
-        setLearningModalOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [setMcpDrawerOpen, setLearningModalOpen]);
+  }, [setMcpDrawerOpen]);
 
   const { data: health, isError } = useQuery<HealthResponse>({
     queryKey: ["health"],
@@ -300,38 +296,8 @@ export default function App() {
       <PlaybookLauncher />
       <GuidedTourOverlay />
 
-      {/* Interactive Learning Track Modal Overlay (8 Quantitative Modules) */}
-      {learningModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-q-obsidian/50 p-4 backdrop-blur-sm"
-          onClick={() => setLearningModalOpen(false)}
-        >
-          <div
-            className="relative max-h-[90vh] w-full max-w-6xl overflow-y-auto rounded-3xl border border-q-slate bg-q-canvas p-5 shadow-2xl sm:p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-center justify-between border-b border-q-slate pb-3">
-              <div className="flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-q-azure" />
-                <span className="text-sm font-bold text-q-obsidian">
-                  {isAr
-                    ? "المختبر التعليمي التفاعلي — قنطار"
-                    : "Quintal Interactive Learning Lab"}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLearningModalOpen(false)}
-                className="rounded-xl p-1.5 text-q-inkMuted hover:bg-q-surface hover:text-q-obsidian"
-                aria-label={isAr ? "إغلاق" : "Close"}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <LearningTrack />
-          </div>
-        </div>
-      )}
+      {/* Portaled Kinetic Quantitative Learning Lab Modal (8 Modules) */}
+      <LearningLabModal />
 
       {/* Obsidian ⌘K Keyboard-First Command Palette */}
       <CommandPalette

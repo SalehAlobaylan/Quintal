@@ -29,6 +29,8 @@ function numMetric(
   return typeof v === "number" && Number.isFinite(v) ? v : fallback;
 }
 
+const DOCK_DOTS = ["#2584F5", "#B8D9F8", "#0E8F63", "#F59E0B", "#A78BFA"];
+
 export function CompareTrayDock() {
   const { lang } = useLanguage();
   const isAr = lang === "ar";
@@ -118,7 +120,7 @@ export function CompareTrayDock() {
               <span
                 key={r.id}
                 className="h-2 w-2 rounded-full ring-1 ring-[#0B0F14]"
-                style={{ backgroundColor: SERIES_DOTS[idx % SERIES_DOTS.length] }}
+                style={{ backgroundColor: DOCK_DOTS[idx % DOCK_DOTS.length] }}
               />
             ))}
           </span>
