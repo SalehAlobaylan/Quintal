@@ -25,6 +25,7 @@ import {
   Zap,
 } from "lucide-react";
 import { api } from "@/api/client";
+import { AnchoredSurface } from "@/components/ui/AnchoredSurface";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { DEMO_MCP_STATUS } from "@/data/demoSnapshot";
@@ -105,9 +106,9 @@ export function McpCopilotDrawer() {
 
   const {
     mcpDrawerOpen,
+    mcpAnchorRect,
     setMcpDrawerOpen,
     activeTicker,
-    activeSnapshotHash,
     activeRunId,
     activeMode,
   } = useWorkspace();
@@ -257,7 +258,7 @@ export function McpCopilotDrawer() {
     setTimeout(() => setCopiedKey(null), 1800);
   };
 
-  if (!mcpDrawerOpen) return null;
+
 
   const schemaProps: Record<string, SchemaProp> =
     ((activeToolObj?.inputSchema as Record<string, any>)?.properties as Record<string, SchemaProp>) ?? {};
@@ -326,18 +327,15 @@ export function McpCopilotDrawer() {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-q-obsidian/45 p-3 backdrop-blur-md sm:p-6"
-      onClick={() => setMcpDrawerOpen(false)}
+    <AnchoredSurface
+      open={mcpDrawerOpen}
+      onClose={() => setMcpDrawerOpen(false)}
+      anchorRect={mcpAnchorRect}
+      width={960}
+      maxHeight={700}
+      ariaLabel={isAr ? "مركز أوامر وأدوات MCP" : "MCP Command Center"}
     >
-      {/* Centered Floating Command Center (Raycast x Linear x Quintal) */}
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={isAr ? "مركز أوامر وأدوات MCP" : "MCP Command Center"}
-        onClick={(e) => e.stopPropagation()}
-        className="flex h-[min(86vh,740px)] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-q-slate/90 bg-q-surface shadow-[0_28px_90px_-20px_rgba(11,15,20,0.45)]"
-      >
+      <div className="flex h-[min(82vh,680px)] w-full flex-col overflow-hidden">
         {/* TOP COMMAND HEADER */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-q-slate bg-q-canvas/90 px-5 py-3.5">
           {/* Identity & Live Status */}
@@ -1034,6 +1032,6 @@ export function McpCopilotDrawer() {
           </div>
         )}
       </div>
-    </div>
+    </AnchoredSurface>
   );
 }

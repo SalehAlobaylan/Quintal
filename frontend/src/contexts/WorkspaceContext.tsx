@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
+import type { AnchorRect } from "@/components/ui/AnchoredSurface";
 
 export type WorkbenchMode = "studio" | "universe" | "compare" | "guide";
 export type StudioLens = "equity" | "trades" | "robustness" | "macro";
@@ -24,9 +25,11 @@ interface WorkspaceContextValue {
   toggleCompareRun: (runId: string) => void;
   clearCompareTray: () => void;
   mcpDrawerOpen: boolean;
-  setMcpDrawerOpen: (open: boolean) => void;
+  mcpAnchorRect: AnchorRect | null;
+  setMcpDrawerOpen: (open: boolean, anchor?: AnchorRect | null) => void;
   ingestDrawerOpen: boolean;
-  setIngestDrawerOpen: (open: boolean) => void;
+  ingestAnchorRect: AnchorRect | null;
+  setIngestDrawerOpen: (open: boolean, anchor?: AnchorRect | null) => void;
   learningModalOpen: boolean;
   setLearningModalOpen: (open: boolean) => void;
   openInStudio: (ticker: string) => void;
@@ -43,9 +46,27 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [activeSnapshotHash, setActiveSnapshotHash] = useState<string>("8f4c2b91a0e7");
   const [compareTray, setCompareTray] = useState<string[]>(["demo-run-01", "demo-run-02"]);
-  const [mcpDrawerOpen, setMcpDrawerOpen] = useState<boolean>(false);
-  const [ingestDrawerOpen, setIngestDrawerOpen] = useState<boolean>(false);
+  const [mcpDrawerOpen, setMcpOpenState] = useState<boolean>(false);
+  const [mcpAnchorRect, setMcpAnchorRect] = useState<AnchorRect | null>(null);
+  const [ingestDrawerOpen, setIngestOpenState] = useState<boolean>(false);
+  const [ingestAnchorRect, setIngestAnchorRect] = useState<AnchorRect | null>(null);
   const [learningModalOpen, setLearningModalOpen] = useState<boolean>(false);
+
+  const setMcpDrawerOpen = (open: boolean, anchor?: AnchorRect | null) => {
+    if (open) {
+      setMcpAnchorRect(anchor ?? null);
+      setIngestOpenState(false);
+    }
+    setMcpOpenState(open);
+  };
+
+  const setIngestDrawerOpen = (open: boolean, anchor?: AnchorRect | null) => {
+    if (open) {
+      setIngestAnchorRect(anchor ?? null);
+      setMcpOpenState(false);
+    }
+    setIngestOpenState(open);
+  };
 
   const toggleCompareRun = (runId: string) => {
     setCompareTray((prev) =>
@@ -81,8 +102,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         toggleCompareRun,
         clearCompareTray,
         mcpDrawerOpen,
+        mcpAnchorRect,
         setMcpDrawerOpen,
         ingestDrawerOpen,
+        ingestAnchorRect,
         setIngestDrawerOpen,
         learningModalOpen,
         setLearningModalOpen,

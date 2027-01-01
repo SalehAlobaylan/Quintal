@@ -18,6 +18,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "@/api/client";
+import { captureAnchorRect } from "@/components/ui/AnchoredSurface";
 import { CandlestickChart } from "@/components/charts/CandlestickChart";
 import { EconomicsLabPanel } from "@/components/economics/EconomicsLabPanel";
 import { ChartPlainNarrative, Explainable } from "@/components/explain/Explainable";
@@ -147,9 +148,9 @@ export function UniverseMacro() {
             </button>
           </div>
 
-          {/* Slide-Over Ingest Drawer Trigger */}
+          {/* Origin-Anchored Ingest Popover Trigger */}
           <button
-            onClick={() => setIngestDrawerOpen(true)}
+            onClick={(e) => setIngestDrawerOpen(true, captureAnchorRect(e.currentTarget))}
             className="q-btn-primary flex items-center gap-1.5 px-4 py-2 text-xs"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -220,7 +221,7 @@ export function UniverseMacro() {
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </button>
                 <button
-                  onClick={() => setIngestDrawerOpen(true)}
+                  onClick={(e) => setIngestDrawerOpen(true, captureAnchorRect(e.currentTarget))}
                   className="w-full rounded-full bg-q-obsidianSurface py-2 text-xs font-medium text-q-powder transition hover:bg-q-obsidianBorder"
                 >
                   {isAr ? "تحديث الشموع في Postgres" : "Sync Latest Bars to Postgres"}

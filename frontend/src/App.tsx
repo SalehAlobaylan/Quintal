@@ -23,6 +23,7 @@ import { PlaybookLauncher } from "@/components/explain/PlaybookLauncher";
 import { DataIngestDrawer } from "@/components/shell/DataIngestDrawer";
 import { LearnMenu } from "@/components/shell/LearnMenu";
 import { McpCopilotDrawer } from "@/components/shell/McpCopilotDrawer";
+import { captureAnchorRect } from "@/components/ui/AnchoredSurface";
 import { useExplainMode } from "@/contexts/ExplainModeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspace, type WorkbenchMode } from "@/contexts/WorkspaceContext";
@@ -334,9 +335,9 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={() => setMcpDrawerOpen(true)}
+                onClick={(e) => setMcpDrawerOpen(true, captureAnchorRect(e.currentTarget))}
                 className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] font-medium text-q-inkSecondary transition hover:bg-q-canvas hover:text-q-obsidian md:flex"
-                title={isAr ? "فتح درج مساعد MCP (⌘J)" : "Open MCP Copilot Drawer (⌘J)"}
+                title={isAr ? "فتح مركز أوامر MCP (⌘J)" : "Open MCP Command Center (⌘J)"}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
@@ -377,7 +378,7 @@ export default function App() {
             <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
-                onClick={() => setIngestDrawerOpen(true)}
+                onClick={(e) => setIngestDrawerOpen(true, captureAnchorRect(e.currentTarget))}
                 className="font-semibold text-q-azureDeep transition hover:text-q-azure hover:underline"
               >
                 {isAr ? "مزامنة Postgres ←" : "Sync Postgres →"}

@@ -180,3 +180,96 @@
 .q-orbital-pulse {
   animation: qOrbitalPulse 2.8s ease-in-out infinite;
 }
+
+/* ============================================================================
+   Origin-Aware Spatial Popover Physics (GPU transform + opacity only)
+   ============================================================================ */
+@keyframes qPopEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, var(--q-pop-y, -10px), 0) scale(0.93);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes qPopExit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, var(--q-pop-y, -8px), 0) scale(0.95);
+  }
+}
+
+@keyframes qBackdropEnter {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes qBackdropExit {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes qOriginRipple {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.15);
+  }
+}
+
+.q-pop-enter {
+  animation: qPopEnter 230ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.q-pop-exit {
+  animation: qPopExit 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.q-backdrop-enter {
+  animation: qBackdropEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.q-backdrop-exit {
+  animation: qBackdropExit 145ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.q-origin-ripple {
+  animation: qOriginRipple 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-pop-enter,
+  .q-pop-exit,
+  .q-backdrop-enter,
+  .q-backdrop-exit,
+  .q-origin-ripple {
+    animation-duration: 1ms !important;
+  }
+  button:active:not(:disabled) {
+    transform: none;
+  }
+}

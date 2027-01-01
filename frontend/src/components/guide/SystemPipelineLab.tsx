@@ -12,6 +12,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
+import { captureAnchorRect } from "@/components/ui/AnchoredSurface";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 
 interface SystemPipelineLabProps {
@@ -376,7 +377,7 @@ export function SystemPipelineLab({ isAr, onInteract }: SystemPipelineLabProps) 
             {current.id === "export" && (
               <button
                 type="button"
-                onClick={() => setMcpDrawerOpen(true)}
+                onClick={(e) => setMcpDrawerOpen(true, captureAnchorRect(e.currentTarget))}
                 className="inline-flex items-center gap-1.5 rounded-full border border-q-slate bg-q-surface px-3.5 py-2 text-xs font-semibold text-q-obsidian hover:border-q-azure"
               >
                 <Cpu className="h-3.5 w-3.5 text-q-azure" />
