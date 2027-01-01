@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1 import analytics, assets, economics, experiments, learning, macro, mcp_hub, reports, strategies
+from app.api.v1 import analytics, assets, economics, experiments, learning, macro, mcp_hub, policy_docs, reports, strategies
 from app.core.auth import is_authorized_request
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -59,6 +59,7 @@ async def optional_api_key_middleware(request: Request, call_next):
 app.include_router(assets.router)
 app.include_router(macro.router)
 app.include_router(economics.router)
+app.include_router(policy_docs.router)
 app.include_router(strategies.router)
 app.include_router(experiments.router)
 app.include_router(analytics.router)

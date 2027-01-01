@@ -1,0 +1,53 @@
+[
+  {
+    "id": "seed-note-1",
+    "document_slug": "vision2030-ar-2025-en",
+    "page_number": 22,
+    "bbox_norm": [
+      {
+        "x1": 0.06,
+        "y1": 0.14,
+        "x2": 0.48,
+        "y2": 0.36
+      }
+    ],
+    "annotation_type": "highlight",
+    "title": "مساهمة القطاع الخاص تجاوزت مستهدف 2025 (51% مقابل 47%)",
+    "body": "القفزة من أساس 40% إلى 51% تضع المسار متقدماً على الوتيرة الزمنية نحو 65%، وتدعم نمو الإقراض في قطاع البنوك (1120.SR / 1180.SR).",
+    "quote": "Private Sector Contribution to GDP: 2025 Actual 51% vs 2025 Target 47%",
+    "kpi_code": "V2030_PRIV_SECTOR_GDP",
+    "tags": [
+      "القطاع الخاص",
+      "AR-2025",
+      "البنوك"
+    ],
+    "review_status": "verified",
+    "created_at": "2027-01-01T18:00:56.715807+00:00"
+  },
+  {
+    "id": "seed-note-2",
+    "document_slug": "vision2030-founding-en",
+    "page": 60,
+    "page_number": 60,
+    "bbox_norm": [
+      {
+        "x1": 0.08,
+        "y1": 0.18,
+        "x2": 0.85,
+        "y2": 0.36
+      }
+    ],
+    "annotation_type": "flag_error",
+    "title": "فجوة الصادرات غير النفطية (16% → 50%) تتطلب متابعة المرحلة الثالثة",
+    "body": "مقارنة بين مستهدف التأسيس (50%) وأداء الصادرات الصناعية والبتروكيماويات (2010.SR / 1211.SR) ضمن ندلب.",
+    "quote": "To raise the share of non-oil exports in non-oil GDP from 16% to 50%",
+    "kpi_code": "V2030_NON_OIL_EXPORTS",
+    "tags": [
+      "الصادرات غير النفطية",
+      "ندلب",
+      "مراجعة"
+    ],
+    "review_status": "to_review",
+    "created_at": "2027-01-01T18:00:56.715817+00:00"
+  }
+]
